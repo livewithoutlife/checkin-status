@@ -5,21 +5,34 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>每日自动签到 · 运行看板</title>
   <meta name="description" content="TRAE 与豆包每日自动签到任务运行情况看板：今日签到结果、奖励额度、连续签到天数与最近运行时间，每次运行后自动更新。" />
+  <meta name="theme-color" content="#0b0f19" />
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
   <link rel="stylesheet" href="./assets/style.css" />
 </head>
-<body>
+<body id="top">
   <div class="bg-glow bg-glow-a" aria-hidden="true"></div>
   <div class="bg-glow bg-glow-b" aria-hidden="true"></div>
 
+  <header class="topbar load-in" style="--d:0">
+    <nav class="nav" aria-label="主导航">
+      <a class="nav-logo" href="#top">CHECKIN<span>看板</span></a>
+      <div class="nav-links">
+        <a class="nav-link" href="#weather-card">天气</a>
+        <a class="nav-link" href="#cards">签到</a>
+        <a class="nav-link" href="#status">状态</a>
+        <a class="nav-link" href="https://github.com/livewithoutlife/checkin-status" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      </div>
+    </nav>
+  </header>
+
   <header class="hero">
-    <div class="hero-badge"><span class="dot"></span>自动运行中 · GitHub Actions 定时任务</div>
-    <h1>每日自动签到 <span class="grad">运行看板</span></h1>
-    <p class="hero-sub">TRAE 与豆包每日自动签到任务的实时运行情况，每次运行结束后自动更新。</p>
+    <div class="hero-badge load-in" style="--d:1"><span class="dot"></span>自动运行中 · GitHub Actions 定时任务</div>
+    <h1 class="hero-title">每日自动签到 <span class="grad">运行看板</span></h1>
+    <p class="hero-sub load-in" style="--d:3">TRAE 与豆包每日自动签到任务的实时运行情况，每次运行结束后自动更新。</p>
   </header>
 
   <main class="wrap">
-    <section class="weather-card" id="weather-card" aria-live="polite">
+    <section class="weather-card reveal" id="weather-card" style="--reveal-delay: 150ms" aria-live="polite">
       <div class="weather-top">
         <div class="weather-brand">
           <span class="weather-emoji" id="weather-icon" aria-hidden="true">⛅</span>
@@ -58,19 +71,19 @@
       </article>
     </section>
 
-    <section class="meta-bar">
+    <section class="meta-bar reveal" id="status" style="--reveal-delay: 120ms">
       <div class="meta-item"><span class="meta-k">页面数据更新于</span><span class="meta-v" id="fetched-at">—</span></div>
       <div class="meta-item"><span class="meta-k">自动刷新</span><span class="meta-v">每 60 秒</span></div>
       <div class="meta-item"><span class="meta-k">数据来源</span><span class="meta-v">GitHub Actions 运行结果（已脱敏）</span></div>
     </section>
   </main>
 
-  <footer class="footer">
+  <footer class="footer load-in" style="--d:5">
     <p>本页面为纯静态展示，只公开签到任务的运行状态与奖励数字，<strong>不包含任何登录凭据、Cookie、账号昵称或其他隐私信息</strong>。</p>
     <p class="footer-dim">若卡片显示「登录已过期」或长时间未更新：电脑不在身边时，点卡片上的「重新登录」→ 在打开的 GitHub 页面点一次 Run workflow → 回到本页用手机扫码即可在云端更新凭据；也可以到对应仓库的 Actions 页面查看日志。</p>
   </footer>
 
-  <noscript><p style="text-align:center;color:#cbd5e1;padding:24px">需要启用 JavaScript 才能加载签到状态。</p></noscript>
+  <noscript><p style="text-align:center;color:#94a3b8;padding:24px">需要启用 JavaScript 才能加载签到状态。</p></noscript>
   <script src="./assets/app.js"></script>
 </body>
 </html>
