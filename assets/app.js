@@ -9,7 +9,7 @@
   var STATUS_OWNER = 'livewithoutlife';
   var STATUS_REPO = 'checkin-status';
   var RAW_BASE = 'https://raw.githubusercontent.com/' + STATUS_OWNER + '/' + STATUS_REPO + '/main/';
-  var RELOGIN_POLL_MS = 3000;
+  var RELOGIN_POLL_MS = 1500;
 
   var STATE_META = {
     success: { pill: '签到成功', tone: 'green' },
@@ -204,7 +204,7 @@
   }
 
   /* ------------------------- 云端重新登录（手机扫码） ------------------------- */
-  var reloginState = { project: null, timer: null, ticker: null, session: null, lastKey: '', qrSig: '', qrFallbackTried: false, loading: false, fetchFailed: false, refreshedAfterSuccess: false };
+  var reloginState = { project: null, timer: null, ticker: null, session: null, lastKey: '', qrSig: '', qrFallbackTried: false, qrObjectUrl: '', loading: false, fetchFailed: false, refreshedAfterSuccess: false, etag: {}, remaining: 60, lastPollAt: 0, probeUntil: 0 };
 
   function projectById(id) {
     for (var i = 0; i < PROJECTS.length; i += 1) if (PROJECTS[i].id === id) return PROJECTS[i];
@@ -234,7 +234,11 @@
       var action = btn.getAttribute('data-action');
       var p = projectById(reloginState.project);
       if (action === 'close') closeRelogin();
-      else if (action === 'open-workflow' && p) window.open(p.reloginUrl, '_blank', 'noopener');
+      else if (action === 'open-workflow' && p) {
+        reloginState.probeUntil = Date.now() + 120000;
+        reloginState.lastPollAt = 0;
+        window.open(p.reloginUrl, '_blank', 'noopener');
+      }
       else if (action === 'check') { reloginState.fetchFailed = false; reloginState.lastKey = ''; pollRelogin(true); }
     });
     return modal;
@@ -341,18 +345,56 @@
       if (img) {
         var sig = s.qrUpdatedAt || '';
         reloginState.qrSig = sig;
-        var rawUrl = RAW_BASE + 'relogin/' + p.id + '-qr.png?v=' + encodeURIComponent(sig);
-        var pagesUrl = './relogin/' + p.id + '-qr.png?v=' + encodeURIComponent(sig);
-        img.onload = function () { var box = document.getElementById('qr-box'); if (box) box.classList.remove('loading'); };
-        img.onerror = function () {
-          if (!reloginState.qrFallbackTried) { reloginState.qrFallbackTried = true; img.src = pagesUrl; return; }
-          var box = document.getElementById('qr-box');
-          if (box) { box.classList.add('loading'); box.innerHTML = '<span>二维码加载中…<br>稍等片刻会自动重试</span>'; }
-        };
-        img.src = rawUrl;
+        // 每次刷新二维码脚本都会换一个带时间戳的新文件名，raw CDN 不会命中旧缓存
+        var epoch = Date.parse(sig);
+        var qrFile = 'relogin/' + p.id + '-qr' + (isNaN(epoch) ? '' : '-' + epoch) + '.png';
+        var qrName = qrFile.replace(/^relogin\//, '');
+        var rawUrl = RAW_BASE + qrFile + '?v=' + encodeURIComponent(sig);
+        var pagesUrl = './' + qrFile + '?v=' + encodeURIComponent(sig);
+        var apiUrl = SESSION_API + qrName + '?ref=main';
+        if (reloginState.qrObjectUrl) { try { URL.revokeObjectURL(reloginState.qrObjectUrl); } catch (e) {} reloginState.qrObjectUrl = null; }
+        loadQrImage(img, [rawUrl, apiUrl, pagesUrl]);
       }
     }
     updateCountdown();
+  }
+
+  // 二维码图片加载：用 fetch 拿二进制再转 blob/data URL（<img> 直连 raw 在部分网络/浏览器里会一直挂起）。
+  // 依次尝试：raw.githubusercontent（新文件名，缓存安全）→ GitHub Contents API（拿 base64）→ 当前站点同目录（Pages）。
+  function loadQrImage(img, urls) {
+    var idx = 0;
+    function markLoading() {
+      var box = document.getElementById('qr-box');
+      if (box) { box.classList.add('loading'); box.innerHTML = '<span>二维码加载中…<br>稍等片刻会自动重试</span>'; }
+    }
+    function tryNext() {
+      if (idx >= urls.length) { markLoading(); return; }
+      if (!img.isConnected) return;
+      var url = urls[idx++];
+      var opts = { cache: 'no-store' };
+      try { if (window.AbortSignal && AbortSignal.timeout) opts.signal = AbortSignal.timeout(12000); } catch (e) {}
+      fetch(url, opts).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        if (url === urls[1]) {
+          // GitHub Contents API：JSON 里是 base64
+          return r.json().then(function (j) {
+            var bin = atob(String(j && j.content || '').replace(/\s+/g, ''));
+            var bytes = new Uint8Array(bin.length);
+            for (var i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+            return new Blob([bytes], { type: 'image/png' });
+          });
+        }
+        return r.blob();
+      }).then(function (blob) {
+        if (!img.isConnected) return;
+        if (reloginState.qrObjectUrl) { try { URL.revokeObjectURL(reloginState.qrObjectUrl); } catch (e) {} }
+        reloginState.qrObjectUrl = URL.createObjectURL(blob);
+        img.src = reloginState.qrObjectUrl;
+        var box = document.getElementById('qr-box');
+        if (box) box.classList.remove('loading');
+      }).catch(function () { if (img.isConnected) tryNext(); });
+    }
+    tryNext();
   }
 
   function updateCountdown() {
@@ -366,17 +408,38 @@
     el.textContent = left > 0 ? '等待扫码中 · 本次重登窗口剩余 ' + m + ' 分 ' + pad(sec) + ' 秒' : '本次重登窗口即将结束…';
   }
 
+  // 会话 JSON 走 GitHub Contents API + ETag 条件请求：内容没变时返回 304 且不消耗匿名 API 配额（每小时 60 次），
+  // 变了才返回 200 立即拿到新内容；raw.githubusercontent 的 CDN 会有几分钟缓存，只作为兜底。
+  var SESSION_API = 'https://api.github.com/repos/' + STATUS_OWNER + '/' + STATUS_REPO + '/contents/relogin/';
+  function decodeBase64Utf8(b64) {
+    var bin = atob(String(b64 || '').replace(/\s+/g, ''));
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+    if (window.TextDecoder) return new TextDecoder('utf-8').decode(bytes);
+    return decodeURIComponent(escape(bin));
+  }
   function fetchReloginSession(id) {
-    var path = 'relogin/' + id + '-session.json';
-    function get(url) {
-      return fetch(url, { cache: 'no-store' }).then(function (res) {
-        if (res.status === 404) return { missing: true };
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        return res.json().then(function (json) { return { data: json }; });
+    var name = id + '-session.json';
+    var headers = { Accept: 'application/vnd.github+json' };
+    var etag = reloginState.etag[id];
+    if (etag) headers['If-None-Match'] = etag;
+    return fetch(SESSION_API + name + '?ref=main', { cache: 'no-store', headers: headers }).then(function (res) {
+      var rem = res.headers.get('x-ratelimit-remaining');
+      if (rem !== null && rem !== '') reloginState.remaining = Math.max(0, parseInt(rem, 10) || 0);
+      if (res.status === 304) return { notModified: true };
+      if (res.status === 404) return { missing: true };
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      var et = res.headers.get('etag');
+      if (et) reloginState.etag[id] = et;
+      return res.json().then(function (j) {
+        return { data: JSON.parse(decodeBase64Utf8(j && j.content)) };
       });
-    }
-    return get(RAW_BASE + path + '?t=' + Date.now()).catch(function () {
-      return get('./' + path + '?t=' + Date.now());
+    }).catch(function () {
+      return fetch(RAW_BASE + 'relogin/' + name + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+        if (r.status === 404) return { missing: true };
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json().then(function (j) { return { data: j }; });
+      });
     });
   }
 
@@ -384,11 +447,14 @@
     var id = reloginState.project;
     if (!id || reloginState.loading) return;
     reloginState.loading = true;
+    reloginState.lastPollAt = Date.now();
     if (manual) renderRelogin();
     fetchReloginSession(id).then(function (res) {
       if (reloginState.project !== id) return;
       reloginState.fetchFailed = false;
-      if (res && res.missing) {
+      if (res && res.notModified) {
+        // 内容没变：保持当前会话
+      } else if (res && res.missing) {
         reloginState.session = null;
       } else if (res && res.data && typeof res.data === 'object') {
         var prev = reloginState.session;
@@ -409,6 +475,26 @@
     });
   }
 
+  // GitHub 匿名 API 每小时只有 60 次配额（条件请求 304 也计入），所以按剩余配额自适应降频：
+  // 等待扫码时 12–40 秒查一次；刚去点 Run workflow 后的 90 秒内 6 秒查一次；其余空闲时间不自动查，靠「刷新状态」按钮。
+  function reloginPollDelay() {
+    var now = Date.now();
+    if (isSessionActive(reloginState.session)) {
+      if (reloginState.remaining > 25) return 12000;
+      if (reloginState.remaining > 10) return 20000;
+      if (reloginState.remaining > 0) return 40000;
+      return 60000;
+    }
+    if (reloginState.probeUntil && now < reloginState.probeUntil) return 6000;
+    return 0;
+  }
+
+  function reloginTick() {
+    if (!reloginState.project) return;
+    var delay = reloginPollDelay();
+    if (delay > 0 && Date.now() - reloginState.lastPollAt >= delay) pollRelogin(false);
+  }
+
   function stopReloginTimers() {
     if (reloginState.timer) { clearInterval(reloginState.timer); reloginState.timer = null; }
     if (reloginState.ticker) { clearInterval(reloginState.ticker); reloginState.ticker = null; }
@@ -426,13 +512,15 @@
     reloginState.fetchFailed = false;
     reloginState.loading = false;
     reloginState.refreshedAfterSuccess = false;
+    reloginState.lastPollAt = 0;
+    reloginState.probeUntil = 0;
     var modal = document.getElementById('relogin-modal');
     modal.hidden = false;
     document.body.classList.add('modal-open');
     reloginState.lastKey = '';
     pollRelogin(true);
     stopReloginTimers();
-    reloginState.timer = setInterval(pollRelogin, RELOGIN_POLL_MS);
+    reloginState.timer = setInterval(reloginTick, RELOGIN_POLL_MS);
     reloginState.ticker = setInterval(updateCountdown, 1000);
   }
 
@@ -450,6 +538,13 @@
   });
   document.addEventListener('keydown', function (ev) {
     if (ev.key === 'Escape' && reloginState.project) closeRelogin();
+  });
+  // 从 GitHub 页面切回本页时立刻查一次（手机上切标签/切 App 回来都会触发），不用等自动轮询
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && reloginState.project) {
+      reloginState.lastKey = '';
+      pollRelogin(true);
+    }
   });
 
   refresh();
