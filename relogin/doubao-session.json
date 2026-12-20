@@ -1,8 +1,7 @@
 {
   "project": "doubao",
-  "startedAt": "2026-12-20T15:33:48.310Z",
-  "expiresAt": "2026-12-20T15:36:48.310Z",
-  "status": "failed",
-  "finishedAt": "2026-12-20T15:36:49.234Z",
-  "message": "等待扫码超时，二维码已失效；请在手机上重新点一次「重新登录」"
+  "startedAt": "2026-12-20T15:37:32.332Z",
+  "expiresAt": "2026-12-20T15:43:32.332Z",
+  "status": "starting",
+  "message": "正在打开豆包登录页生成二维码…"
 }
