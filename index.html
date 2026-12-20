@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>每日自动签到 · 运行看板</title>
+  <meta name="description" content="TRAE 与豆包每日自动签到任务运行情况看板：今日签到结果、奖励额度、连续签到天数与最近运行时间，每次运行后自动更新。" />
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="stylesheet" href="./assets/style.css" />
+</head>
+<body>
+  <div class="bg-glow bg-glow-a" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-b" aria-hidden="true"></div>
+
+  <header class="hero">
+    <div class="hero-badge"><span class="dot"></span>自动运行中 · GitHub Actions 定时任务</div>
+    <h1>每日自动签到 <span class="grad">运行看板</span></h1>
+    <p class="hero-sub">TRAE 与豆包每日自动签到任务的实时运行情况，每次运行结束后自动更新。</p>
+  </header>
+
+  <main class="wrap">
+    <section class="cards" id="cards" aria-live="polite">
+      <article class="card skeleton" data-project="trae">
+        <div class="card-top">
+          <div class="brand"><span class="brand-mark mark-trae">T</span><div><h2>TRAE 每日签到</h2><p class="brand-sub">加载中…</p></div></div>
+        </div>
+      </article>
+      <article class="card skeleton" data-project="doubao">
+        <div class="card-top">
+          <div class="brand"><span class="brand-mark mark-doubao">豆</span><div><h2>豆包每日签到</h2><p class="brand-sub">加载中…</p></div></div>
+        </div>
+      </article>
+    </section>
+
+    <section class="meta-bar">
+      <div class="meta-item"><span class="meta-k">页面数据更新于</span><span class="meta-v" id="fetched-at">—</span></div>
+      <div class="meta-item"><span class="meta-k">自动刷新</span><span class="meta-v">每 60 秒</span></div>
+      <div class="meta-item"><span class="meta-k">数据来源</span><span class="meta-v">GitHub Actions 运行结果（已脱敏）</span></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>本页面为纯静态展示，只公开签到任务的运行状态与奖励数字，<strong>不包含任何登录凭据、Cookie、账号昵称或其他隐私信息</strong>。</p>
+    <p class="footer-dim">若某天页面长时间未更新，或卡片显示「登录已过期 / 异常」，请到对应仓库的 Actions 页面查看日志并重新扫码更新凭据。</p>
+  </footer>
+
+  <noscript><p style="text-align:center;color:#cbd5e1;padding:24px">需要启用 JavaScript 才能加载签到状态。</p></noscript>
+  <script src="./assets/app.js"></script>
+</body>
+</html>
