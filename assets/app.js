@@ -550,6 +550,144 @@
     }
   });
 
+  /* ------------------------- 今日天气卡片（Open-Meteo，免费免密钥） ------------------------- */
+  var WEATHER_DEFAULT = { name: '贵港', latitude: 23.11603, longitude: 109.59472 };
+  var WEATHER_CITY_KEY = 'checkin-weather-city-v1';
+  var weatherCity = (function () {
+    try {
+      var raw = window.localStorage.getItem(WEATHER_CITY_KEY);
+      if (raw) {
+        var obj = JSON.parse(raw);
+        if (obj && obj.name && typeof obj.latitude === 'number' && typeof obj.longitude === 'number') return obj;
+      }
+    } catch (e) {}
+    return { name: WEATHER_DEFAULT.name, latitude: WEATHER_DEFAULT.latitude, longitude: WEATHER_DEFAULT.longitude };
+  })();
+
+  function weatherInfo(code, isDay) {
+    var map = {
+      0: ['晴', '☀️'], 1: ['大致晴朗', '🌤️'], 2: ['多云', '⛅'], 3: ['阴', '☁️'],
+      45: ['有雾', '🌫️'], 48: ['雾凇', '🌫️'],
+      51: ['小毛毛雨', '🌦️'], 53: ['毛毛雨', '🌦️'], 55: ['大毛毛雨', '🌧️'],
+      56: ['冻毛毛雨', '🌧️'], 57: ['强冻毛毛雨', '🌧️'],
+      61: ['小雨', '🌧️'], 63: ['中雨', '🌧️'], 65: ['大雨', '🌧️'],
+      66: ['冻雨', '🌧️'], 67: ['强冻雨', '🌧️'],
+      71: ['小雪', '🌨️'], 73: ['中雪', '🌨️'], 75: ['大雪', '❄️'], 77: ['雪粒', '🌨️'],
+      80: ['阵雨', '🌦️'], 81: ['中阵雨', '🌧️'], 82: ['强阵雨', '⛈️'],
+      85: ['阵雪', '🌨️'], 86: ['强阵雪', '❄️'],
+      95: ['雷阵雨', '⛈️'], 96: ['雷阵雨伴冰雹', '⛈️'], 99: ['强雷阵雨伴冰雹', '⛈️']
+    };
+    var item = map[code] || ['天气未知', '🌡️'];
+    var icon = item[1];
+    if (isDay === 0 && (code === 0 || code === 1)) icon = code === 0 ? '🌙' : '🌙';
+    return { text: item[0], icon: icon };
+  }
+
+  function roundTemp(v) {
+    var n = Number(v);
+    return isFinite(n) ? Math.round(n) : null;
+  }
+
+  function setWeatherText(id, text) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = text;
+  }
+
+  function renderWeather(data) {
+    var cur = data && data.current;
+    var daily = data && data.daily;
+    if (!cur || !daily) throw new Error('weather payload invalid');
+    var info = weatherInfo(cur.weather_code, cur.is_day);
+    var t = roundTemp(cur.temperature_2m);
+    var hi = roundTemp(daily.temperature_2m_max && daily.temperature_2m_max[0]);
+    var lo = roundTemp(daily.temperature_2m_min && daily.temperature_2m_min[0]);
+    setWeatherText('weather-city', weatherCity.name);
+    setWeatherText('weather-icon', info.icon);
+    setWeatherText('weather-temp', (t == null ? '—' : t + '°C'));
+    setWeatherText('weather-desc', info.text + ' · 体感 ' + (roundTemp(cur.apparent_temperature) == null ? '—' : roundTemp(cur.apparent_temperature) + '°C'));
+    setWeatherText('weather-range', hi == null && lo == null ? '—' : (hi == null ? '—' : hi + '°C') + ' / ' + (lo == null ? '—' : lo + '°C'));
+    var rain = daily.precipitation_probability_max && daily.precipitation_probability_max[0];
+    setWeatherText('weather-rain', rain == null ? '—' : Math.round(Number(rain)) + '%');
+    setWeatherText('weather-feels', roundTemp(cur.apparent_temperature) == null ? '—' : roundTemp(cur.apparent_temperature) + '°C');
+    setWeatherText('weather-humid', (cur.relative_humidity_2m == null ? '—' : Math.round(Number(cur.relative_humidity_2m)) + '%') + ' / ' + (cur.wind_speed_10m == null ? '—' : Math.round(Number(cur.wind_speed_10m)) + ' km/h'));
+    if (daily.time && daily.time[0]) {
+      var d = new Date(daily.time[0] + 'T12:00:00+08:00');
+      if (!isNaN(d.getTime())) {
+        var mm = daily.time[0].slice(5, 7) - 0;
+        var dd = daily.time[0].slice(8, 10) - 0;
+        var wd = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()];
+        setWeatherText('weather-date', mm + '月' + dd + '日 ' + wd);
+      }
+    }
+    setWeatherText('weather-updated', '数据来源 Open-Meteo · 更新于 ' + fmtTime(new Date().toISOString(), false));
+  }
+
+  function loadWeather() {
+    var card = document.getElementById('weather-card');
+    if (!card) return;
+    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(weatherCity.latitude) +
+      '&longitude=' + encodeURIComponent(weatherCity.longitude) +
+      '&timezone=Asia%2FShanghai&forecast_days=1' +
+      '&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m' +
+      '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max';
+    fetch(url, { cache: 'no-store' })
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (json) {
+        setWeatherText('weather-city', weatherCity.name);
+        renderWeather(json);
+      })
+      .catch(function () {
+        setWeatherText('weather-desc', '天气加载失败，稍后自动重试');
+      });
+  }
+
+  function geocodeCity(name, fetchImpl) {
+    var f = fetchImpl || fetch;
+    var encoded = encodeURIComponent(name);
+    return f('https://geocoding-api.open-meteo.com/v1/search?name=' + encoded + '&count=1&language=zh&format=json')
+      .then(function (res) { return res.json(); })
+      .then(function (json) {
+        var r = json && json.results && json.results[0];
+        if (r) return r;
+        if (name.slice(-1) !== '市') {
+          return f('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(name + '市') + '&count=1&language=zh&format=json')
+            .then(function (res) { return res.json(); })
+            .then(function (j) { return j && j.results && j.results[0] ? j.results[0] : null; });
+        }
+        return null;
+      });
+  }
+
+  function initWeather() {
+    var btn = document.getElementById('weather-city-btn');
+    if (btn) {
+      btn.addEventListener('click', function () {
+        var input = window.prompt('输入城市名（例如：南宁、北京、上海）', weatherCity.name);
+        if (!input) return;
+        var name = input.trim();
+        if (!name) return;
+        btn.disabled = true;
+        geocodeCity(name)
+          .then(function (r) {
+            if (!r) { window.alert('没有找到城市「' + name + '」，换个写法试试（例如加“市”）。'); return; }
+            weatherCity = { name: r.name || name, latitude: Number(r.latitude), longitude: Number(r.longitude) };
+            try { window.localStorage.setItem(WEATHER_CITY_KEY, JSON.stringify(weatherCity)); } catch (e) {}
+            setWeatherText('weather-city', weatherCity.name);
+            setWeatherText('weather-desc', '正在获取今日天气…');
+            loadWeather();
+          })
+          .catch(function () { window.alert('城市搜索失败，请检查网络后重试。'); })
+          .finally(function () { btn.disabled = false; });
+      });
+    }
+    setWeatherText('weather-city', weatherCity.name);
+    loadWeather();
+    setInterval(loadWeather, 10 * 60 * 1000);
+  }
+
   refresh();
   try {
     var qs = new URLSearchParams(window.location.search);
@@ -557,4 +695,5 @@
     if (auto && projectById(auto)) setTimeout(function () { openRelogin(auto); }, 400);
   } catch (e) {}
   setInterval(refresh, REFRESH_MS);
+  initWeather();
 })();
