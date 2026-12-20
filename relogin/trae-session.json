@@ -2,6 +2,7 @@
   "project": "trae",
   "startedAt": "2026-12-20T15:58:22.609Z",
   "expiresAt": "2026-12-20T16:06:22.609Z",
-  "status": "starting",
-  "message": "正在打开 TRAE 授权页生成二维码…"
+  "status": "failed",
+  "finishedAt": "2026-12-20T15:58:35.335Z",
+  "message": "TRAE 官网（https://www.trae.cn/authorization）拒绝了 GitHub 云端（海外机房）的访问（HTTP 403），打不开扫码授权页。TRAE 的授权页目前只对境内网络开放：请在能访问 www.trae.cn 的网络里运行本脚本（例如家里的电脑、或国内云服务器上的 self-hosted runner），也可以设置 CHROME_PROXY 环境变量走境内代理后重试。"
 }
