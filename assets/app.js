@@ -151,14 +151,95 @@
     '</article>';
   }
 
+  /* ------------------------- 动效：滚动 reveal + 视差 ------------------------- */
+  var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var hasRenderedCards = false;
+  var revealObserver = null;
+  var parallaxTicking = false;
+
+  function markSettled(el, delay) {
+    var ms = Math.max(0, Number(delay) || 0) + 760;
+    window.setTimeout(function () { el.classList.add('settled'); }, ms);
+  }
+
+  function observeReveals(scope) {
+    var list = (scope || document).querySelectorAll('.reveal:not(.is-in):not(.observed)');
+    for (var i = 0; i < list.length; i += 1) {
+      var el = list[i];
+      el.classList.add('observed');
+      if (!revealObserver) {
+        el.classList.add('is-in');
+        el.classList.add('settled');
+        continue;
+      }
+      revealObserver.observe(el);
+    }
+  }
+
+  function updateParallax() {
+    parallaxTicking = false;
+    if (reduceMotion) return;
+    var vh = window.innerHeight || 800;
+    var els = document.querySelectorAll('.weather-card.reveal.is-in, .card-motion.reveal.is-in');
+    for (var i = 0; i < els.length; i += 1) {
+      var el = els[i];
+      var rect = el.getBoundingClientRect();
+      if (rect.bottom < -120 || rect.top > vh + 120) continue;
+      var center = rect.top + rect.height / 2;
+      var ratio = Math.max(-1, Math.min(1, (center - vh / 2) / vh));
+      el.style.setProperty('--parallax', (-ratio * 8).toFixed(2) + 'px');
+    }
+    var y = window.pageYOffset || document.documentElement.scrollTop || 0;
+    var glows = document.querySelectorAll('.bg-glow');
+    for (var g = 0; g < glows.length; g += 1) {
+      var shift = (g === 0 ? 1 : -1) * y * 0.055;
+      glows[g].style.setProperty('--glow-shift', shift.toFixed(1) + 'px');
+    }
+  }
+
+  function requestParallax() {
+    if (parallaxTicking) return;
+    parallaxTicking = true;
+    window.requestAnimationFrame(updateParallax);
+  }
+
+  function initMotion() {
+    if (reduceMotion || !('IntersectionObserver' in window)) {
+      document.documentElement.classList.add('no-io');
+      revealObserver = null;
+    } else {
+      revealObserver = new IntersectionObserver(function (entries, obs) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          var el = entry.target;
+          el.classList.add('is-in');
+          obs.unobserve(el);
+          var delay = window.getComputedStyle(el).getPropertyValue('--reveal-delay');
+          markSettled(el, parseFloat(delay) || 0);
+          window.requestAnimationFrame(updateParallax);
+        });
+      }, { threshold: 0.1, rootMargin: '0px 0px -5% 0px' });
+    }
+    observeReveals(document);
+    window.addEventListener('scroll', requestParallax, { passive: true });
+    window.addEventListener('resize', requestParallax, { passive: true });
+    window.requestAnimationFrame(updateParallax);
+  }
+
   function render(dataById) {
     var root = document.getElementById('cards');
     var html = '';
     var newest = 0;
     var anyOk = false;
-    PROJECTS.forEach(function (p) {
+    var firstRender = !hasRenderedCards;
+    PROJECTS.forEach(function (p, index) {
       var data = dataById[p.id] || null;
-      html += cardShell(p, data);
+      var cardHtml = cardShell(p, data);
+      if (firstRender) {
+        html += '<div class="card-motion reveal" style="--reveal-delay:' + (180 + index * 110) + 'ms">' + cardHtml + '</div>';
+      } else {
+        html += '<div class="card-motion is-in settled">' + cardHtml + '</div>';
+      }
       if (data && data.updatedAt) {
         anyOk = true;
         var t = Date.parse(data.updatedAt);
@@ -166,6 +247,11 @@
       }
     });
     root.innerHTML = html;
+    if (firstRender) {
+      hasRenderedCards = true;
+      observeReveals(root);
+    }
+    window.requestAnimationFrame(updateParallax);
 
     var stale = document.getElementById('stale-warn');
     if (!stale) {
@@ -688,6 +774,7 @@
     setInterval(loadWeather, 10 * 60 * 1000);
   }
 
+  initMotion();
   refresh();
   try {
     var qs = new URLSearchParams(window.location.search);
