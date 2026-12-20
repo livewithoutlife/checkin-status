@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "project": "doubao",
+  "name": "豆包每日签到",
+  "tagline": "豆包「天天领额度」· GitHub Actions 定时",
+  "repo": "https://github.com/livewithoutlife/doubao-daily-checkin",
+  "updatedAt": "",
+  "tz": "Asia/Shanghai",
+  "today": { "date": "", "state": "none", "ok": null, "headline": "等待首次状态同步", "message": "签到工作流运行后会自动更新这里的数据。" },
+  "metrics": [],
+  "lastRun": null,
+  "streakOkDays": null,
+  "auth": null,
+  "accounts": 0
+}
