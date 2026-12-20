@@ -2,6 +2,7 @@
   "project": "trae",
   "startedAt": "2026-12-20T15:49:54.771Z",
   "expiresAt": "2026-12-20T15:57:54.771Z",
-  "status": "starting",
-  "message": "正在打开 TRAE 授权页生成二维码…"
+  "status": "failed",
+  "finishedAt": "2026-12-20T15:50:06.716Z",
+  "message": "Unable to capture screenshot"
 }
