@@ -78,7 +78,7 @@ body {
   border-bottom: 1px solid var(--line);
 }
 .nav {
-  max-width: 1080px;
+  max-width: 1160px;
   margin: 0 auto;
   height: 58px;
   padding: 0 24px;
@@ -142,7 +142,7 @@ body {
 .hero {
   position: relative;
   z-index: 1;
-  max-width: 1080px;
+  max-width: 1160px;
   margin: 0 auto;
   padding: 78px 24px 34px;
   text-align: center;
@@ -242,7 +242,7 @@ body {
 .wrap {
   position: relative;
   z-index: 1;
-  max-width: 1080px;
+  max-width: 1160px;
   margin: 0 auto;
   padding: 10px 24px 8px;
 }
@@ -357,7 +357,7 @@ body {
    ------------------------------------------------------------ */
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: 20px;
   margin-top: 20px;
 }
@@ -410,6 +410,7 @@ body {
   gap: 13px;
   min-width: 0;
 }
+.brand > div { min-width: 0; }
 .brand-mark {
   flex: none;
   width: 42px;
