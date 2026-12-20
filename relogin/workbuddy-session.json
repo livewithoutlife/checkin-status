@@ -1,8 +1,7 @@
 {
   "project": "workbuddy",
-  "startedAt": "2026-12-20T23:37:16.874Z",
-  "expiresAt": "2026-12-20T23:45:16.874Z",
-  "status": "waiting",
-  "qrUpdatedAt": "2026-12-20T23:37:47.094Z",
-  "message": "请用微信扫码登录 WorkBuddy（截图 → 微信扫一扫 → 相册选图）"
+  "startedAt": "2026-12-20T23:38:49.697Z",
+  "expiresAt": "2026-12-20T23:46:49.697Z",
+  "status": "starting",
+  "message": "正在打开 WorkBuddy 登录页生成微信二维码…"
 }
