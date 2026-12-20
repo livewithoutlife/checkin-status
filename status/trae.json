@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "project": "trae",
+  "name": "TRAE 每日签到",
+  "tagline": "Trae CN 每日签到 · GitHub Actions 定时",
+  "repo": "https://github.com/livewithoutlife/trae-daily-checkin",
+  "updatedAt": "",
+  "tz": "Asia/Shanghai",
+  "today": { "date": "", "state": "none", "ok": null, "headline": "等待首次状态同步", "message": "签到工作流运行后会自动更新这里的数据。" },
+  "metrics": [],
+  "lastRun": null,
+  "streakOkDays": null,
+  "auth": null,
+  "accounts": 0
+}
