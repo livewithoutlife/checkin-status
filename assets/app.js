@@ -4,7 +4,8 @@
 
   var PROJECTS = [
     { id: 'trae', name: 'TRAE 每日签到', sub: 'Trae CN 每日签到 · GitHub Actions 定时', mark: 'T', markClass: 'mark-trae', repo: 'https://github.com/livewithoutlife/trae-daily-checkin', reloginUrl: 'https://github.com/livewithoutlife/trae-daily-checkin/actions/workflows/relogin.yml', scanApp: '豆包 / 飞书 App', scanTip: '截图上方二维码 → 打开豆包或飞书 App「扫一扫」→ 相册选图 → 确认授权（若出现授权按钮会自动点）' },
-    { id: 'doubao', name: '豆包每日签到', sub: '豆包「天天领额度」· GitHub Actions 定时', mark: '豆', markClass: 'mark-doubao', repo: 'https://github.com/livewithoutlife/doubao-daily-checkin', reloginUrl: 'https://github.com/livewithoutlife/doubao-daily-checkin/actions/workflows/relogin.yml', scanApp: '豆包 App', scanTip: '截图上方二维码 → 打开豆包 App「扫一扫」→ 相册选图（请用原本签到的那个豆包账号）' }
+    { id: 'doubao', name: '豆包每日签到', sub: '豆包「天天领额度」· GitHub Actions 定时', mark: '豆', markClass: 'mark-doubao', repo: 'https://github.com/livewithoutlife/doubao-daily-checkin', reloginUrl: 'https://github.com/livewithoutlife/doubao-daily-checkin/actions/workflows/relogin.yml', scanApp: '豆包 App', scanTip: '截图上方二维码 → 打开豆包 App「扫一扫」→ 相册选图（请用原本签到的那个豆包账号）' },
+    { id: 'workbuddy', name: 'WorkBuddy 每日签到', sub: 'WorkBuddy 每日签到领积分 · GitHub Actions 定时', mark: 'W', markClass: 'mark-workbuddy', repo: 'https://github.com/livewithoutlife/workbuddy-daily-checkin', reloginUrl: 'https://github.com/livewithoutlife/workbuddy-daily-checkin/actions/workflows/relogin.yml', scanApp: '微信', scanTip: '截图上方二维码 → 打开微信「扫一扫」→ 相册选图 → 确认登录（用你平时登录 WorkBuddy 的微信）' }
   ];
   var STATUS_OWNER = 'livewithoutlife';
   var STATUS_REPO = 'checkin-status';
