@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "project": "workbuddy",
+  "name": "WorkBuddy 每日签到",
+  "tagline": "WorkBuddy 每日签到领积分 · GitHub Actions 定时",
+  "repo": "https://github.com/livewithoutlife/workbuddy-daily-checkin",
+  "updatedAt": "2026-12-20T23:34:47.261Z",
+  "tz": "Asia/Shanghai",
+  "today": {
+    "date": "2026-12-21",
+    "state": "none",
+    "ok": null,
+    "headline": "暂无账号数据",
+    "message": "还没有导入签到凭据。"
+  },
+  "metrics": [
+    {
+      "label": "今日积分",
+      "value": "—",
+      "sub": "待领取",
+      "tone": "warm"
+    },
+    {
+      "label": "连续签到",
+      "value": "—",
+      "sub": "每日签到",
+      "tone": "green"
+    },
+    {
+      "label": "当前积分余额",
+      "value": "—",
+      "sub": "剩余可用积分",
+      "tone": "cool"
+    }
+  ],
+  "lastRun": null,
+  "streakOkDays": 0,
+  "auth": null,
+  "accounts": 0
+}
