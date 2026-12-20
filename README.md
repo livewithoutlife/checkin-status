@@ -30,3 +30,6 @@
 - **TRAE**：工作流已部署，但 `www.trae.cn` 会对 GitHub Actions 的海外机房 IP 返回 HTTP 403，纯云端打不开授权页（约 15 秒内快速失败并在弹层提示原因）。需要时请在能访问 trae.cn 的境内网络本机运行重登脚本，或给工作流配置 `CHROME_PROXY` 境内代理 / 使用国内 self-hosted runner。
 
 公开仓库 `relogin/` 只临时存放 `*-session.json` 状态与二维码图片，成功后自动删除二维码，不包含 Cookie、主密钥等凭据。
+## 今日天气卡片
+
+页面顶部新增「今日天气」卡片（默认城市贵港，可点「切换城市」修改并保存在本机浏览器 localStorage），数据来自免费免密钥的 [Open-Meteo](https://open-meteo.com/) 公开接口，纯前端直接请求，不涉及任何密钥或凭据。
