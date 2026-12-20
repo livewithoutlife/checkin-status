@@ -357,7 +357,7 @@ body {
    ------------------------------------------------------------ */
 .cards {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: 20px;
   margin-top: 20px;
 }
@@ -425,6 +425,7 @@ body {
 }
 .mark-trae { color: #c7d2fe; }
 .mark-doubao { color: #99f6e4; }
+.mark-workbuddy { color: #86efac; }
 .brand h2 {
   margin: 0;
   font-size: 17px;
