@@ -4,12 +4,45 @@
   "name": "豆包每日签到",
   "tagline": "豆包「天天领额度」· GitHub Actions 定时",
   "repo": "https://github.com/livewithoutlife/doubao-daily-checkin",
-  "updatedAt": "",
+  "updatedAt": "2026-12-20T15:15:49.637Z",
   "tz": "Asia/Shanghai",
-  "today": { "date": "", "state": "none", "ok": null, "headline": "等待首次状态同步", "message": "签到工作流运行后会自动更新这里的数据。" },
-  "metrics": [],
-  "lastRun": null,
-  "streakOkDays": null,
-  "auth": null,
-  "accounts": 0
+  "today": {
+    "date": "2026-12-20",
+    "state": "already",
+    "ok": true,
+    "headline": "今日已签到",
+    "message": "今日奖励 +200 额度，已连续签到 1 天，累计额度 300。"
+  },
+  "metrics": [
+    {
+      "label": "今日奖励额度",
+      "value": "+200",
+      "sub": "已领取",
+      "tone": "warm"
+    },
+    {
+      "label": "连续签到",
+      "value": "1 天",
+      "sub": "天天领额度",
+      "tone": "green"
+    },
+    {
+      "label": "累计额度",
+      "value": "300",
+      "sub": "当前总额度",
+      "tone": "cool"
+    }
+  ],
+  "lastRun": {
+    "at": "2026-12-20T15:15:48.288Z",
+    "ok": true,
+    "trigger": "actions:workflow_dispatch",
+    "label": "今日已处理，跳过"
+  },
+  "streakOkDays": 1,
+  "auth": {
+    "ok": true,
+    "expiredAt": null
+  },
+  "accounts": 1
 }
