@@ -1,8 +1,7 @@
 {
   "project": "doubao",
-  "startedAt": "2026-12-20T15:45:05.982Z",
-  "expiresAt": "2026-12-20T15:50:05.982Z",
-  "status": "waiting",
-  "qrUpdatedAt": "2026-12-20T15:48:13.278Z",
-  "message": "二维码已更新，请用豆包 App 扫码登录"
+  "startedAt": "2026-12-20T15:49:51.936Z",
+  "expiresAt": "2026-12-20T15:57:51.936Z",
+  "status": "starting",
+  "message": "正在打开豆包登录页生成二维码…"
 }
