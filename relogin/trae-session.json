@@ -2,6 +2,7 @@
   "project": "trae",
   "startedAt": "2026-12-20T15:51:51.122Z",
   "expiresAt": "2026-12-20T15:59:51.122Z",
-  "status": "starting",
-  "message": "正在打开 TRAE 授权页生成二维码…"
+  "status": "waiting",
+  "qrUpdatedAt": "2026-12-20T15:52:04.111Z",
+  "message": "请用豆包/飞书 App 扫码并确认授权；若页面出现「授权 / 登录并打开」按钮会自动点击"
 }
