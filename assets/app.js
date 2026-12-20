@@ -278,6 +278,9 @@
       if (!s) {
         html =
           '<div class="relogin-steps">' +
+            (p.id === 'trae'
+              ? '<p class="relogin-warn">⚠️ <b>TRAE 注意</b>：TRAE 的扫码授权页（www.trae.cn）目前只对中国大陆网络开放，GitHub 云端（海外机房）访问会被拒绝（HTTP 403），所以纯云端重登对 TRAE <b>通常无法完成</b>。只有给 TRAE 仓库工作流配置境内代理（CHROME_PROXY）后才可用；否则 TRAE 登录过期时，请用家里的电脑本机运行重登脚本，或远程控制家里电脑。豆包的云端重登不受影响，可正常使用。</p>'
+              : '') +
             '<p class="relogin-lead">还没有检测到正在运行的重登任务。请按下面 3 步操作（第一次在手机上需要先登录 GitHub，之后通常已登录）：</p>' +
             '<ol>' +
               '<li><b>点下面的按钮</b>，在打开的 GitHub 页面里点绿色的 <b>Run workflow</b> → 再点绿色的 <b>Run workflow</b> 确认（需要先登录 GitHub 账号）。</li>' +
