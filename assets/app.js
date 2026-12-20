@@ -3,9 +3,13 @@
   'use strict';
 
   var PROJECTS = [
-    { id: 'trae', name: 'TRAE 每日签到', sub: 'Trae CN 每日签到 · GitHub Actions 定时', mark: 'T', markClass: 'mark-trae', repo: 'https://github.com/livewithoutlife/trae-daily-checkin' },
-    { id: 'doubao', name: '豆包每日签到', sub: '豆包「天天领额度」· GitHub Actions 定时', mark: '豆', markClass: 'mark-doubao', repo: 'https://github.com/livewithoutlife/doubao-daily-checkin' }
+    { id: 'trae', name: 'TRAE 每日签到', sub: 'Trae CN 每日签到 · GitHub Actions 定时', mark: 'T', markClass: 'mark-trae', repo: 'https://github.com/livewithoutlife/trae-daily-checkin', reloginUrl: 'https://github.com/livewithoutlife/trae-daily-checkin/actions/workflows/relogin.yml', scanApp: '豆包 / 飞书 App', scanTip: '截图上方二维码 → 打开豆包或飞书 App「扫一扫」→ 相册选图 → 确认授权（若出现授权按钮会自动点）' },
+    { id: 'doubao', name: '豆包每日签到', sub: '豆包「天天领额度」· GitHub Actions 定时', mark: '豆', markClass: 'mark-doubao', repo: 'https://github.com/livewithoutlife/doubao-daily-checkin', reloginUrl: 'https://github.com/livewithoutlife/doubao-daily-checkin/actions/workflows/relogin.yml', scanApp: '豆包 App', scanTip: '截图上方二维码 → 打开豆包 App「扫一扫」→ 相册选图（请用原本签到的那个豆包账号）' }
   ];
+  var STATUS_OWNER = 'livewithoutlife';
+  var STATUS_REPO = 'checkin-status';
+  var RAW_BASE = 'https://raw.githubusercontent.com/' + STATUS_OWNER + '/' + STATUS_REPO + '/main/';
+  var RELOGIN_POLL_MS = 3000;
 
   var STATE_META = {
     success: { pill: '签到成功', tone: 'green' },
@@ -136,7 +140,13 @@
         '<div class="foot-row"><span class="k">最近一次运行</span>' + lastRunHtml + '</div>' +
         updatedHtml +
         (chips ? '<div class="foot-badges">' + chips + '</div>' : '') +
-        '<a class="repo-link" href="' + esc(repo) + '" target="_blank" rel="noopener noreferrer">查看仓库 / 运行日志 ' + svgExternal() + '</a>' +
+        '<div class="card-actions">' +
+          '<button type="button" class="relogin-btn" data-relogin="' + esc(p.id) + '">' +
+            '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg>' +
+            '重新登录（云端扫码）' +
+          '</button>' +
+          '<a class="repo-link" href="' + esc(repo) + '" target="_blank" rel="noopener noreferrer">查看仓库 / 运行日志 ' + svgExternal() + '</a>' +
+        '</div>' +
       '</div>' +
     '</article>';
   }
@@ -193,6 +203,260 @@
     });
   }
 
+  /* ------------------------- 云端重新登录（手机扫码） ------------------------- */
+  var reloginState = { project: null, timer: null, ticker: null, session: null, lastKey: '', qrSig: '', qrFallbackTried: false, loading: false, fetchFailed: false, refreshedAfterSuccess: false };
+
+  function projectById(id) {
+    for (var i = 0; i < PROJECTS.length; i += 1) if (PROJECTS[i].id === id) return PROJECTS[i];
+    return null;
+  }
+
+  function ensureModal() {
+    var modal = document.getElementById('relogin-modal');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'relogin-modal';
+    modal.className = 'modal-backdrop';
+    modal.hidden = true;
+    modal.innerHTML =
+      '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="relogin-title">' +
+        '<div class="modal-head">' +
+          '<div><h3 id="relogin-title">云端重新登录</h3><p class="modal-sub" id="relogin-sub"></p></div>' +
+          '<button type="button" class="modal-close" data-action="close" aria-label="关闭">✕</button>' +
+        '</div>' +
+        '<div class="modal-body" id="relogin-body"></div>' +
+      '</div>';
+    document.body.appendChild(modal);
+    modal.addEventListener('click', function (ev) {
+      if (ev.target === modal) { closeRelogin(); return; }
+      var btn = ev.target.closest ? ev.target.closest('[data-action]') : null;
+      if (!btn) return;
+      var action = btn.getAttribute('data-action');
+      var p = projectById(reloginState.project);
+      if (action === 'close') closeRelogin();
+      else if (action === 'open-workflow' && p) window.open(p.reloginUrl, '_blank', 'noopener');
+      else if (action === 'check') { reloginState.fetchFailed = false; reloginState.lastKey = ''; pollRelogin(true); }
+    });
+    return modal;
+  }
+
+  function isSessionActive(s) {
+    if (!s) return false;
+    if (s.status !== 'starting' && s.status !== 'waiting') return false;
+    var exp = Date.parse(s.expiresAt || '');
+    var st = Date.parse(s.startedAt || '');
+    if (!isNaN(exp) && Date.now() > exp + 45000) return false;
+    if (!isNaN(st) && Date.now() - st > 15 * 60000) return false;
+    return true;
+  }
+
+  function renderRelogin() {
+    var p = projectById(reloginState.project);
+    if (!p) return;
+    var s = reloginState.session;
+    var title = document.getElementById('relogin-title');
+    var sub = document.getElementById('relogin-sub');
+    var body = document.getElementById('relogin-body');
+    if (!title || !body) return;
+
+    var key = [
+      s ? [s.status, s.startedAt, s.finishedAt, s.qrUpdatedAt, s.message].join('|') : 'none',
+      reloginState.fetchFailed ? 'netfail' : 'ok',
+      reloginState.loading ? 'checking' : ''
+    ].join('~');
+    if (key !== reloginState.lastKey) {
+      reloginState.lastKey = key;
+      reloginState.qrFallbackTried = false;
+      title.textContent = p.name.replace('每日签到', '') + ' · 云端重新登录';
+      sub.textContent = '无头浏览器在 GitHub 云端生成登录二维码，你在手机上扫码即可，不需要家里的电脑开着。';
+
+      var html = '';
+      if (!s) {
+        html =
+          '<div class="relogin-steps">' +
+            '<p class="relogin-lead">还没有检测到正在运行的重登任务。请按下面 3 步操作（第一次在手机上需要先登录 GitHub，之后通常已登录）：</p>' +
+            '<ol>' +
+              '<li><b>点下面的按钮</b>，在打开的 GitHub 页面里点绿色的 <b>Run workflow</b> → 再点绿色的 <b>Run workflow</b> 确认（需要先登录 GitHub 账号）。</li>' +
+              '<li><b>回到本页面</b>，等待几秒，这里会自动出现登录二维码（通常 20–60 秒）。</li>' +
+              '<li><b>截图二维码</b>，打开 ' + esc(p.scanApp) + ' 扫一扫 → 相册选图 → 确认登录。成功后这里会显示「重登成功」，签到状态也会自动刷新。</li>' +
+            '</ol>' +
+            '<p class="relogin-note">安全说明：二维码只在公开仓库临时存放约几分钟，登录成功或超时后立即删除；而且只有用你原来签到的那个账号扫码才会写入，别人扫了也没用。</p>' +
+          '</div>' +
+          '<div class="modal-actions">' +
+            '<button type="button" class="btn-primary" data-action="open-workflow">① 打开 GitHub 启动重登 ' + svgExternal() + '</button>' +
+            '<button type="button" class="btn-ghost" data-action="check">' + (reloginState.loading ? '检查中…' : '② 我启动好了，刷新状态') + '</button>' +
+          '</div>';
+      } else if (s.status === 'success') {
+        html =
+          '<div class="relogin-result ok">' +
+            '<p class="relogin-emoji">✅</p>' +
+            '<p class="relogin-msg">' + esc(s.message || '已重新登录成功，新的登录凭据已加密写入仓库。') + '</p>' +
+            '<p class="relogin-note">完成时间：' + esc(fmtTime(s.finishedAt, true)) + '（北京时间）。凭据库已由 GitHub Actions 提交回仓库，后续定时签到会自动使用新凭据；下方状态数据会在稍后自动刷新。</p>' +
+          '</div>' +
+          '<div class="modal-actions"><button type="button" class="btn-primary" data-action="close">关闭</button></div>';
+      } else if (s.status === 'failed') {
+        html =
+          '<div class="relogin-result bad">' +
+            '<p class="relogin-emoji">❌</p>' +
+            '<p class="relogin-msg">' + esc(s.message || '重登失败，请重试。') + '</p>' +
+            '<p class="relogin-note">结束时间：' + esc(fmtTime(s.finishedAt, true)) + '（北京时间）。可以重新点一次 Run workflow 再试。</p>' +
+          '</div>' +
+          '<div class="modal-actions">' +
+            '<button type="button" class="btn-primary" data-action="open-workflow">重新打开 GitHub 再启动一次 ' + svgExternal() + '</button>' +
+            '<button type="button" class="btn-ghost" data-action="check">刷新状态</button>' +
+          '</div>';
+      } else if (isSessionActive(s)) {
+        var waitingQr = s.status === 'waiting' && s.qrUpdatedAt;
+        html =
+          '<div class="relogin-process">' +
+            '<p class="relogin-status"><span class="spinner"></span>' + esc(s.message || (s.status === 'starting' ? '正在准备二维码…' : '等待扫码…')) + '</p>' +
+            '<p class="relogin-countdown" data-countdown data-expires="' + esc(s.expiresAt || '') + '"></p>' +
+            (waitingQr
+              ? '<div class="qr-wrap"><div class="qr-box" id="qr-box"><img id="relogin-qr" alt="登录二维码" /></div>' +
+                  '<p class="qr-tip">' + esc(p.scanTip) + '</p>' +
+                  '<p class="qr-tip dim">二维码会自动刷新（旧码过期没关系，等新图出现再截）；请认准「' + esc(p.scanApp) + '」扫码。</p>' +
+                '</div>'
+              : '<p class="relogin-note">GitHub 正在启动无头浏览器打开登录页，通常需要 20–60 秒，请稍候…</p>') +
+          '</div>' +
+          '<div class="modal-actions">' +
+            '<button type="button" class="btn-ghost" data-action="check">' + (reloginState.loading ? '刷新中…' : '刷新状态') + '</button>' +
+            '<button type="button" class="btn-ghost" data-action="open-workflow">打开 GitHub 运行页 ' + svgExternal() + '</button>' +
+          '</div>';
+      } else {
+        html =
+          '<div class="relogin-result warn">' +
+            '<p class="relogin-emoji">⌛</p>' +
+            '<p class="relogin-msg">上一次重登已超时或已结束' + (s.message ? '：' + esc(s.message) : '。') + '</p>' +
+            '<p class="relogin-note">开始于 ' + esc(fmtTime(s.startedAt, true)) + '（北京时间）。重新启动一次即可生成新的二维码。</p>' +
+          '</div>' +
+          '<div class="modal-actions">' +
+            '<button type="button" class="btn-primary" data-action="open-workflow">重新打开 GitHub 启动重登 ' + svgExternal() + '</button>' +
+            '<button type="button" class="btn-ghost" data-action="check">刷新状态</button>' +
+          '</div>';
+      }
+      body.innerHTML = html;
+
+      // 二维码图片：先走 raw.githubusercontent（即时更新），失败再退回 Pages 地址
+      var img = document.getElementById('relogin-qr');
+      if (img) {
+        var sig = s.qrUpdatedAt || '';
+        reloginState.qrSig = sig;
+        var rawUrl = RAW_BASE + 'relogin/' + p.id + '-qr.png?v=' + encodeURIComponent(sig);
+        var pagesUrl = './relogin/' + p.id + '-qr.png?v=' + encodeURIComponent(sig);
+        img.onload = function () { var box = document.getElementById('qr-box'); if (box) box.classList.remove('loading'); };
+        img.onerror = function () {
+          if (!reloginState.qrFallbackTried) { reloginState.qrFallbackTried = true; img.src = pagesUrl; return; }
+          var box = document.getElementById('qr-box');
+          if (box) { box.classList.add('loading'); box.innerHTML = '<span>二维码加载中…<br>稍等片刻会自动重试</span>'; }
+        };
+        img.src = rawUrl;
+      }
+    }
+    updateCountdown();
+  }
+
+  function updateCountdown() {
+    var el = document.querySelector('#relogin-body [data-countdown]');
+    if (!el) return;
+    var exp = Date.parse(el.getAttribute('data-expires') || '');
+    if (isNaN(exp)) { el.textContent = ''; return; }
+    var left = Math.max(0, Math.floor((exp - Date.now()) / 1000));
+    var m = Math.floor(left / 60);
+    var sec = left % 60;
+    el.textContent = left > 0 ? '等待扫码中 · 本次重登窗口剩余 ' + m + ' 分 ' + pad(sec) + ' 秒' : '本次重登窗口即将结束…';
+  }
+
+  function fetchReloginSession(id) {
+    var path = 'relogin/' + id + '-session.json';
+    function get(url) {
+      return fetch(url, { cache: 'no-store' }).then(function (res) {
+        if (res.status === 404) return { missing: true };
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json().then(function (json) { return { data: json }; });
+      });
+    }
+    return get(RAW_BASE + path + '?t=' + Date.now()).catch(function () {
+      return get('./' + path + '?t=' + Date.now());
+    });
+  }
+
+  function pollRelogin(manual) {
+    var id = reloginState.project;
+    if (!id || reloginState.loading) return;
+    reloginState.loading = true;
+    if (manual) renderRelogin();
+    fetchReloginSession(id).then(function (res) {
+      if (reloginState.project !== id) return;
+      reloginState.fetchFailed = false;
+      if (res && res.missing) {
+        reloginState.session = null;
+      } else if (res && res.data && typeof res.data === 'object') {
+        var prev = reloginState.session;
+        reloginState.session = res.data;
+        var wasSuccess = prev && prev.status === 'success' && prev.finishedAt === res.data.finishedAt;
+        if (res.data.project && res.data.project !== id) reloginState.session = prev;
+        if (res.data.status === 'success' && !wasSuccess && !reloginState.refreshedAfterSuccess) {
+          reloginState.refreshedAfterSuccess = true;
+          setTimeout(refresh, 2500);
+        }
+      }
+    }).catch(function () {
+      if (reloginState.project === id) reloginState.fetchFailed = true;
+    }).then(function () {
+      if (reloginState.project !== id) return;
+      reloginState.loading = false;
+      renderRelogin();
+    });
+  }
+
+  function stopReloginTimers() {
+    if (reloginState.timer) { clearInterval(reloginState.timer); reloginState.timer = null; }
+    if (reloginState.ticker) { clearInterval(reloginState.ticker); reloginState.ticker = null; }
+  }
+
+  function openRelogin(id) {
+    var p = projectById(id);
+    if (!p) return;
+    ensureModal();
+    reloginState.project = id;
+    reloginState.session = null;
+    reloginState.lastKey = '';
+    reloginState.qrSig = '';
+    reloginState.qrFallbackTried = false;
+    reloginState.fetchFailed = false;
+    reloginState.loading = false;
+    reloginState.refreshedAfterSuccess = false;
+    var modal = document.getElementById('relogin-modal');
+    modal.hidden = false;
+    document.body.classList.add('modal-open');
+    reloginState.lastKey = '';
+    pollRelogin(true);
+    stopReloginTimers();
+    reloginState.timer = setInterval(pollRelogin, RELOGIN_POLL_MS);
+    reloginState.ticker = setInterval(updateCountdown, 1000);
+  }
+
+  function closeRelogin() {
+    stopReloginTimers();
+    reloginState.project = null;
+    var modal = document.getElementById('relogin-modal');
+    if (modal) modal.hidden = true;
+    document.body.classList.remove('modal-open');
+  }
+
+  document.addEventListener('click', function (ev) {
+    var btn = ev.target.closest ? ev.target.closest('[data-relogin]') : null;
+    if (btn) { ev.preventDefault(); openRelogin(btn.getAttribute('data-relogin')); }
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && reloginState.project) closeRelogin();
+  });
+
   refresh();
+  try {
+    var qs = new URLSearchParams(window.location.search);
+    var auto = qs.get('relogin');
+    if (auto && projectById(auto)) setTimeout(function () { openRelogin(auto); }, 400);
+  } catch (e) {}
   setInterval(refresh, REFRESH_MS);
 })();
