@@ -1,8 +1,7 @@
 {
-  "startedAt": "2026-12-20T15:30:03.814Z",
-  "message": "本地测试已结束（清理）。",
   "project": "doubao",
-  "finishedAt": "2026-12-20T15:40:03.821Z",
-  "expiresAt": "2026-12-20T15:35:03.821Z",
-  "status": "failed"
+  "startedAt": "2026-12-20T15:40:13.920Z",
+  "expiresAt": "2026-12-20T15:46:13.920Z",
+  "status": "starting",
+  "message": "正在打开豆包登录页生成二维码…"
 }
