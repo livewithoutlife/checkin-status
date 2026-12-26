@@ -4,42 +4,42 @@
   "name": "WorkBuddy 每日签到",
   "tagline": "WorkBuddy 每日签到领积分 · GitHub Actions 定时",
   "repo": "https://github.com/livewithoutlife/workbuddy-daily-checkin",
-  "updatedAt": "2026-12-26T16:37:10.550Z",
+  "updatedAt": "2026-12-26T16:38:43.708Z",
   "tz": "Asia/Shanghai",
   "today": {
     "date": "2026-12-27",
-    "state": "error",
-    "ok": false,
-    "headline": "签到失败，稍后自动重试",
-    "message": "WorkBuddy 接口 HTTP 400：{\"code\":10001,\"msg\":\"今天已签到，请明天再来\",\"requestId\":\"3c2be168-7846-4f55-93d5-884980a2b452\"}"
+    "state": "already",
+    "ok": true,
+    "headline": "今日已签到",
+    "message": "今日签到已完成，已连续签到 1 天，当前积分余额 2,100。"
   },
   "metrics": [
     {
       "label": "今日积分",
-      "value": "—",
-      "sub": "待领取",
+      "value": "+100",
+      "sub": "已领取",
       "tone": "warm"
     },
     {
       "label": "连续签到",
-      "value": "—",
+      "value": "1 天",
       "sub": "每日签到",
       "tone": "green"
     },
     {
       "label": "当前积分余额",
-      "value": "—",
+      "value": "2,100",
       "sub": "剩余可用积分",
       "tone": "cool"
     }
   ],
   "lastRun": {
-    "at": "2026-12-26T16:37:08.539Z",
-    "ok": false,
+    "at": "2026-12-26T16:38:38.914Z",
+    "ok": true,
     "trigger": "actions:workflow_dispatch",
-    "label": "签到失败"
+    "label": "今日已签到"
   },
-  "streakOkDays": 0,
+  "streakOkDays": 1,
   "auth": {
     "ok": true,
     "expiredAt": null
