@@ -2,7 +2,8 @@
   "project": "workbuddy",
   "startedAt": "2026-12-26T16:34:57.790Z",
   "expiresAt": "2026-12-26T16:42:57.790Z",
-  "status": "waiting",
+  "status": "success",
+  "finishedAt": "2026-12-26T16:37:06.116Z",
   "qrUpdatedAt": "2026-12-26T16:35:18.675Z",
-  "message": "请用微信扫码登录 WorkBuddy（截图 → 微信扫一扫 → 相册选图）"
+  "message": "已用微信扫码重新登录成功，新的登录凭据已加密写入仓库，正在自动完成今日签到。"
 }
