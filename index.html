@@ -2,88 +2,138 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>每日自动签到 · 运行看板</title>
-  <meta name="description" content="TRAE、豆包与 WorkBuddy 每日自动签到任务运行情况看板：今日签到结果、奖励额度、连续签到天数与最近运行时间，每次运行后自动更新。" />
+  <meta name="description" content="TRAE、豆包与 WorkBuddy 每日自动签到任务运行看板：今日签到结果、奖励额度、连续签到天数、天气与最近运行时间，每次运行后自动更新。" />
   <meta name="theme-color" content="#0b0f19" />
+  <meta name="version" content="v3.0" />
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
-  <link rel="stylesheet" href="./assets/style.css" />
+  <link rel="stylesheet" href="./assets/style.css?v=3.0" />
 </head>
 <body id="top">
   <div class="bg-glow bg-glow-a" aria-hidden="true"></div>
   <div class="bg-glow bg-glow-b" aria-hidden="true"></div>
+  <div class="dots-bg" aria-hidden="true"></div>
 
   <header class="topbar load-in" style="--d:0">
+    <a class="logo" href="#top" aria-label="返回顶部">
+      <span class="logo-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4.2 4.2L19 7" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span class="logo-text">CHECKIN<em>看板</em></span>
+    </a>
     <nav class="nav" aria-label="主导航">
-      <a class="nav-logo" href="#top">CHECKIN<span>看板</span></a>
-      <div class="nav-links">
-        <a class="nav-link" href="#weather-card">天气</a>
-        <a class="nav-link" href="#cards">签到</a>
-        <a class="nav-link" href="#status">状态</a>
-        <a class="nav-link" href="https://github.com/livewithoutlife/checkin-status" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-      </div>
+      <a class="nav-link active" href="#top">总览</a>
+      <a class="nav-link" href="#weather-card">天气</a>
+      <a class="nav-link" href="#cards">签到</a>
+      <a class="nav-link" href="#status">状态</a>
+      <a class="nav-link" href="https://github.com/livewithoutlife/checkin-status" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
     </nav>
+    <div class="sync-pill" title="GitHub Actions 定时任务自动运行中">
+      <i aria-hidden="true"></i><span class="sync-main">自动运行中</span><span class="sync-extra"><span class="sync-sep">·</span> 每 60 秒刷新</span>
+    </div>
   </header>
 
-  <header class="hero">
-    <div class="hero-badge load-in" style="--d:1"><span class="dot"></span>自动运行中 · GitHub Actions 定时任务</div>
-    <h1 class="hero-title">每日自动签到 <span class="grad">运行看板</span></h1>
-    <p class="hero-sub load-in" style="--d:3">TRAE、豆包与 WorkBuddy 每日自动签到任务的实时运行情况，每次运行结束后自动更新。</p>
-  </header>
+  <main class="page">
+    <section class="hero">
+      <div class="hero-left">
+        <div class="eyebrow">
+          <span class="date-pill" id="hero-date-pill">12 月 27 日 · 周日</span>
+          <span class="eyebrow-en" id="hero-date-en">DAILY CHECK-IN</span>
+          <span class="eyebrow-mobile-tag">DAILY CHECK-IN</span>
+        </div>
+        <h1 class="hero-title" id="hero-title">今天，一切<span>按计划完成</span>。</h1>
+        <div class="hero-meta" id="hero-meta"><b>—</b><i></i><span>正在读取签到状态…</span></div>
+      </div>
+      <div class="hero-right" id="hero-right">正在读取签到状态…</div>
+    </section>
 
-  <main class="wrap">
-    <section class="weather-card reveal" id="weather-card" style="--reveal-delay: 150ms" aria-live="polite">
-      <div class="weather-top">
-        <div class="weather-brand">
-          <span class="weather-emoji" id="weather-icon" aria-hidden="true">⛅</span>
-          <div class="weather-main">
-            <div class="weather-city-row">
-              <h2 id="weather-city">贵港</h2>
-              <button type="button" class="weather-city-btn" id="weather-city-btn" title="切换城市">切换城市</button>
-              <span class="weather-date" id="weather-date">今日天气</span>
-            </div>
-            <div class="weather-temp-row">
-              <span class="weather-temp" id="weather-temp">—</span>
-              <span class="weather-desc" id="weather-desc">正在获取今日天气…</span>
-            </div>
+    <section class="overview-grid" aria-label="今日总览">
+      <section class="panel summary reveal" id="summary-panel" style="--reveal-delay:60ms" aria-live="polite">
+        <div class="panel-head">
+          <span>今日总览</span>
+          <span class="live tone-green" id="summary-live"><i></i><b id="summary-live-text">SYNCING</b></span>
+        </div>
+        <div class="summary-main">
+          <div class="count-wrap">
+            <span class="count-big" id="summary-done">—</span>
+            <span class="count-den">/ <span id="summary-total">3</span></span>
+            <div class="count-label"><b id="summary-status">读取中</b><span id="summary-streak">连续全勤 —</span></div>
+          </div>
+          <div class="svc-list" id="summary-list">
+            <div class="svc-row"><span class="svc-dot"></span><b>TRAE</b><em>读取中…</em><span class="svc-state">—</span></div>
+            <div class="svc-row"><span class="svc-dot"></span><b>豆包</b><em>读取中…</em><span class="svc-state">—</span></div>
+            <div class="svc-row"><span class="svc-dot"></span><b>WorkBuddy</b><em>读取中…</em><span class="svc-state">—</span></div>
           </div>
         </div>
+        <div class="summary-foot">
+          <div class="progress" id="summary-progress" aria-hidden="true"><i class="tone-gray"></i><i class="tone-gray"></i><i class="tone-gray"></i></div>
+          <span>今日累计 <b id="summary-total-reward">—</b> 积分 / 额度</span>
+        </div>
+      </section>
+
+      <section class="panel weather weather-card reveal" id="weather-card" style="--reveal-delay:120ms" aria-live="polite">
+        <div class="panel-head">
+          <span class="w-head-title">今日天气</span>
+          <span class="w-head-right"><span id="weather-date">今日</span></span>
+        </div>
+        <div class="weather-main">
+          <div class="weather-place">
+            <div class="weather-city-row">
+              <span class="weather-city" id="weather-city">贵港</span>
+              <button type="button" class="weather-city-btn" id="weather-city-btn" title="切换天气城市">切换城市</button>
+              <span class="weather-desc" id="weather-desc">正在获取今日天气…</span>
+            </div>
+            <div class="temp"><span id="weather-temp">—</span></div>
+          </div>
+          <div class="w-icon" id="weather-icon" aria-hidden="true">⛅</div>
+        </div>
         <div class="weather-stats">
-          <div class="weather-stat"><span class="ws-k">最高 / 最低</span><span class="ws-v" id="weather-range">—</span></div>
-          <div class="weather-stat"><span class="ws-k">降水概率</span><span class="ws-v" id="weather-rain">—</span></div>
-          <div class="weather-stat"><span class="ws-k">体感温度</span><span class="ws-v" id="weather-feels">—</span></div>
-          <div class="weather-stat"><span class="ws-k">湿度 / 风速</span><span class="ws-v" id="weather-humid">—</span></div>
+          <div class="ws ws-range"><span>最高 / 最低</span><b id="weather-range">—</b></div>
+          <div class="ws ws-rain"><span>降水概率</span><b id="weather-rain">—</b></div>
+          <div class="ws ws-feels"><span>体感温度</span><b id="weather-feels">—</b></div>
+          <div class="ws ws-humid"><span>湿度 / 风速</span><b id="weather-humid">—</b></div>
         </div>
+        <div class="weather-foot"><span id="weather-updated">数据来源 Open-Meteo</span></div>
+      </section>
+
+      <section class="panel schedule reveal" style="--reveal-delay:180ms" aria-label="自动运行时间">
+        <div class="panel-head"><span>自动运行</span><span class="live tone-green"><i></i><b>已启用</b></span></div>
+        <div class="next-label">下次自动签到</div>
+        <div class="next-time"><b id="next-run-time">—</b><span>北京时间</span></div>
+        <div class="countdown" id="next-run-meta">正在计算下一次运行时间…</div>
+        <div class="timeline" id="schedule-timeline" aria-label="各服务下次运行时间"></div>
+      </section>
+    </section>
+
+    <section class="cards-section" id="status">
+      <div class="mobile-section-head">
+        <span>签到状态</span>
+        <em>更新于 <span id="mobile-updated">—</span></em>
       </div>
-      <div class="weather-foot"><span id="weather-updated">数据来源 Open-Meteo</span></div>
+      <p class="stale-warn" id="stale-warn" style="display:none" role="status"></p>
+      <div class="cards" id="cards" aria-live="polite">
+        <div class="card-motion skeleton-card"><div class="sk sk-head"></div><div class="sk sk-big"></div><div class="sk sk-line"></div><div class="sk sk-row"></div></div>
+        <div class="card-motion skeleton-card"><div class="sk sk-head"></div><div class="sk sk-big"></div><div class="sk sk-line"></div><div class="sk sk-row"></div></div>
+        <div class="card-motion skeleton-card"><div class="sk sk-head"></div><div class="sk sk-big"></div><div class="sk sk-line"></div><div class="sk sk-row"></div></div>
+      </div>
     </section>
 
-    <section class="cards" id="cards" aria-live="polite">
-      <article class="card skeleton" data-project="trae">
-        <div class="card-top">
-          <div class="brand"><span class="brand-mark mark-trae">T</span><div><h2>TRAE 每日签到</h2><p class="brand-sub">加载中…</p></div></div>
-        </div>
-      </article>
-      <article class="card skeleton" data-project="doubao">
-        <div class="card-top">
-          <div class="brand"><span class="brand-mark mark-doubao">豆</span><div><h2>豆包每日签到</h2><p class="brand-sub">加载中…</p></div></div>
-        </div>
-      </article>
-    </section>
-
-    <section class="meta-bar reveal" id="status" style="--reveal-delay: 120ms">
-      <div class="meta-item"><span class="meta-k">页面数据更新于</span><span class="meta-v" id="fetched-at">—</span></div>
-      <div class="meta-item"><span class="meta-k">自动刷新</span><span class="meta-v">每 60 秒</span></div>
-      <div class="meta-item"><span class="meta-k">数据来源</span><span class="meta-v">GitHub Actions 运行结果（已脱敏）</span></div>
-    </section>
+    <footer class="footer load-in" style="--d:4">
+      <p class="footer-privacy">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8 11V8a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="1.7"/></svg>
+        <span class="footer-long">纯静态展示 · 仅公开签到状态与奖励数字，不包含登录凭据、Cookie、账号昵称或其他隐私信息</span>
+        <span class="footer-short">仅展示状态与奖励数字 · 不含登录凭据</span>
+      </p>
+      <div class="footer-meta">
+        <span>页面更新 <b id="fetched-at">—</b></span>
+        <span>自动刷新 <b>每 60 秒</b></span>
+        <span>数据源 <b>GitHub Actions</b></span>
+      </div>
+    </footer>
   </main>
 
-  <footer class="footer load-in" style="--d:5">
-    <p>本页面为纯静态展示，只公开签到任务的运行状态与奖励数字，<strong>不包含任何登录凭据、Cookie、账号昵称或其他隐私信息</strong>。</p>
-    <p class="footer-dim">若卡片显示「登录已过期」或长时间未更新：电脑不在身边时，点卡片上的「重新登录」→ 在打开的 GitHub 页面点一次 Run workflow → 回到本页用手机扫码即可在云端更新凭据；也可以到对应仓库的 Actions 页面查看日志。</p>
-  </footer>
-
-  <noscript><p style="text-align:center;color:#94a3b8;padding:24px">需要启用 JavaScript 才能加载签到状态。</p></noscript>
-  <script src="./assets/app.js"></script>
+  <noscript><p class="noscript-note">需要启用 JavaScript 才能加载签到状态。</p></noscript>
+  <script src="./assets/app.js?v=3.0"></script>
 </body>
 </html>

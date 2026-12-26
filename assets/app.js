@@ -1,4 +1,4 @@
-/* 每日自动签到 · 运行看板 —— 纯静态前端：读取 status/trae.json 与 status/doubao.json 并渲染 */
+/* 每日自动签到 · 运行看板 v3.0 —— 纯静态前端：读取 status/*.json 并渲染（桌面 Bento + 手机卡片流） */
 (function () {
   'use strict';
 
@@ -11,6 +11,14 @@
   var STATUS_REPO = 'checkin-status';
   var RAW_BASE = 'https://raw.githubusercontent.com/' + STATUS_OWNER + '/' + STATUS_REPO + '/main/';
   var RELOGIN_POLL_MS = 1500;
+  var SHORT_NAMES = { trae: 'TRAE', doubao: '豆包', workbuddy: 'WorkBuddy' };
+  var SHORT_SUBS = { trae: '每日签到 · 积分奖励', doubao: '每日签到 · 奖励额度', workbuddy: '每日签到 · 积分奖励' };
+  // 各仓库 GitHub Actions 的 cron（换算为北京时间分钟数），用于“下次自动运行”面板
+  var SCHEDULES = {
+    trae: [8 * 60 + 30, 10 * 60 + 30, 12 * 60 + 30, 14 * 60 + 30, 16 * 60 + 30, 18 * 60 + 30, 20 * 60 + 30, 22 * 60 + 30],
+    doubao: [5, 35, 8 * 60 + 30],
+    workbuddy: [10, 40, 8 * 60 + 40]
+  };
 
   var STATE_META = {
     success: { pill: '签到成功', tone: 'green' },
@@ -36,6 +44,11 @@
   }
 
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function setText(id, text) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = text;
+  }
 
   function fmtTime(iso, withSeconds) {
     if (!iso) return '—';
@@ -69,84 +82,147 @@
     return '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h7v7"/><path d="M13 3L5 11"/><path d="M11 9v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h3"/></svg>';
   }
 
-  function cardShell(p, data) {
+  function unitFromLabel(label) {
+    var str = String(label || '');
+    if (str.indexOf('额度') >= 0) return '额度';
+    if (str.indexOf('积分') >= 0) return '积分';
+    return '';
+  }
+
+  function isPlainNumberish(v) {
+    return /^[+\-]?\d[\d,.]*$/.test(String(v == null ? '' : v).trim());
+  }
+
+  function parseMetricNumber(v) {
+    if (typeof v === 'number' && isFinite(v)) return v;
+    var str = String(v == null ? '' : v).replace(/[,+\s]/g, '');
+    if (!/^-?\d+(\.\d+)?$/.test(str)) return null;
+    var n = Number(str);
+    return isFinite(n) ? n : null;
+  }
+
+  function fmtNum(n) {
+    if (n == null || !isFinite(n)) return '—';
+    var val = Math.round(n * 100) / 100;
+    return String(val).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  function cstParts(ms) {
+    var d = new Date((ms == null ? Date.now() : ms) + 8 * 3600 * 1000);
+    return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), h: d.getUTCHours(), min: d.getUTCMinutes(), wd: d.getUTCDay() };
+  }
+
+  function fmtShortTime(iso) {
+    if (!iso) return '—';
+    var full = fmtTime(iso, false);
+    var parts = String(full).split(' ');
+    if (parts.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(parts[0])) return full;
+    var now = cstParts();
+    var today = now.y + '-' + pad(now.m) + '-' + pad(now.d);
+    var hm = parts[1].slice(0, 5);
+    if (parts[0] === today) return '今天 ' + hm;
+    return parts[0].slice(5) + ' ' + hm;
+  }
+
+  function fmtClockShort(iso) {
+    if (!iso) return '—';
+    var full = fmtTime(iso, false);
+    var parts = String(full).split(' ');
+    return parts.length > 1 ? parts[1].slice(0, 5) : full;
+  }
+
+  function renderHeroDate() {
+    var p = cstParts();
+    var wdCn = ['日', '一', '二', '三', '四', '五', '六'][p.wd];
+    var wdEn = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'][p.wd];
+    setText('hero-date-pill', p.m + ' 月 ' + p.d + ' 日 · 周' + wdCn);
+    setText('hero-date-en', wdEn + ' · ' + p.y + '.' + pad(p.m) + '.' + pad(p.d));
+  }
+
+  function svgRefresh() {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg>';
+  }
+
+  function isDoneState(state) {
+    return state === 'success' || state === 'already' || state === 'skipped';
+  }
+
+  function buildCardModel(p, data) {
     var state = (data && data.today && data.today.state) || (data ? 'unknown' : 'none');
     var meta = STATE_META[state] || STATE_META.unknown;
+    var tone = meta.tone || 'gray';
     var name = (data && data.name) || p.name;
-    var sub = (data && data.tagline) || p.sub;
+    var displayName = SHORT_NAMES[p.id] || String(name).replace('每日签到', '') || name;
+    var sub = SHORT_SUBS[p.id] || (data && data.tagline) || p.sub;
     var repo = (data && data.repo) || p.repo;
-    var tone = meta.tone;
-
     var pillText = meta.pill;
     if (state === 'none' && !data) pillText = '加载失败';
     var headline = (data && data.today && (data.today.headline || data.today.message)) || (data ? '今日状态待更新' : '暂时无法获取状态');
-    var message = (data && data.today && data.today.message) || (data ? '' : '状态文件读取失败，稍后会自动重试；请检查网络或仓库 Pages 是否正常。');
-
+    var message = (data && data.today && data.today.message) || (data ? '' : '状态文件读取失败，稍后会自动重试；请检查网络或 Pages 是否正常。');
     var metrics = (data && Array.isArray(data.metrics) && data.metrics.length) ? data.metrics.slice(0, 3) : [];
     while (metrics.length < 3) metrics.push({ label: '—', value: '—' });
-
-    var metricsHtml = metrics.map(function (mt) {
-      var cls = 'metric' + (mt.tone ? ' metric-' + esc(mt.tone) : '');
-      return '<div class="' + cls + '">' +
-        '<p class="metric-k">' + esc(mt.label) + '</p>' +
-        '<p class="metric-v">' + esc(mt.value) + '</p>' +
-        (mt.sub ? '<p class="metric-s">' + esc(mt.sub) + '</p>' : '') +
-        '</div>';
-    }).join('');
-
-    var lastRun = data && data.lastRun;
-    var lastRunHtml = lastRun
-      ? '<span class="v">' + esc(fmtTime(lastRun.at, true)) + '</span>'
-      : '<span class="v">—</span>';
-
-    var chips = '';
+    var main = metrics[0];
+    var mainLabel = main.label || '今日状态';
+    var mainValue = main.value || '—';
+    var unit = unitFromLabel(mainLabel);
+    var showUnit = !!unit && isPlainNumberish(mainValue);
+    var note = message || headline || '';
+    var tiles = metrics.slice(1, 3);
+    if (tiles.length === 2 && String(tiles[1].label || '').indexOf('连续') >= 0 && String(tiles[0].label || '').indexOf('连续') < 0) tiles = [tiles[1], tiles[0]];
+    var lastRun = (data && data.lastRun) || null;
+    var chips = [];
     if (data) {
-      if (lastRun) {
-        var okChip = lastRun.ok === false
-          ? '<span class="chip bad">本次结果：' + esc(lastRun.label || '失败') + '</span>'
-          : '<span class="chip ok">本次结果：' + esc(lastRun.label || '正常') + '</span>';
-        chips += okChip;
-        chips += '<span class="chip">' + esc(fmtTrigger(lastRun.trigger)) + '</span>';
-      }
-      var hasStreakMetric = metrics.some(function (m) { return String(m.label || '').indexOf('连续正常') >= 0; });
-      if (typeof data.streakOkDays === 'number' && !hasStreakMetric) {
-        chips += '<span class="chip ' + (data.streakOkDays > 0 ? 'ok' : 'warn') + '">连续正常 ' + data.streakOkDays + ' 天</span>';
-      }
+      if (lastRun && lastRun.ok === false) chips.push({ cls: 'bad', text: '本次结果：' + (lastRun.label || '失败') });
       if (data.auth) {
-        if (data.auth.ok === false) chips += '<span class="chip bad">登录已过期 · 需重新扫码</span>';
-        else if (data.auth.ok === true) chips += '<span class="chip ok">登录有效</span>';
+        if (data.auth.ok === false) chips.push({ cls: 'bad', text: '登录已过期 · 需重新扫码' });
+        else if (data.auth.ok === true) chips.push({ cls: 'ok', text: '登录有效' });
       }
-      if (typeof data.accounts === 'number' && data.accounts > 0) {
-        chips += '<span class="chip">账号数 ' + data.accounts + '</span>';
-      }
+      if (typeof data.accounts === 'number' && data.accounts > 0) chips.push({ cls: '', text: '账号数 ' + data.accounts });
     }
+    return {
+      p: p, data: data, state: state, meta: meta, tone: tone, name: name, displayName: displayName,
+      sub: sub, repo: repo, pillText: pillText, headline: headline, message: message, metrics: metrics,
+      mainLabel: mainLabel, mainValue: mainValue, unit: unit, showUnit: showUnit, note: note,
+      lastRun: lastRun, chips: chips, tiles: tiles
+    };
+  }
 
-    var updatedHtml = data && data.updatedAt
-      ? '<div class="foot-row"><span class="k">状态更新时间</span><span class="v">' + esc(fmtTime(data.updatedAt, true)) + '（北京时间）</span></div>'
-      : '';
+  function chipsHtml(chips) {
+    if (!chips || !chips.length) return '';
+    return chips.map(function (c) { return '<span class="chip ' + esc(c.cls || '') + '">' + esc(c.text) + '</span>'; }).join('');
+  }
 
-    return '<article class="card" data-project="' + esc(p.id) + '" data-tone="' + esc(tone) + '">' +
-      '<div class="card-top">' +
-        '<div class="brand"><span class="brand-mark ' + esc(p.markClass) + '">' + esc(p.mark) + '</span>' +
-          '<div><h2>' + esc(name) + '</h2><p class="brand-sub">' + esc(sub) + '</p></div>' +
+  function cardShell(p, data) {
+    var m = buildCardModel(p, data);
+    var unitHtml = m.showUnit ? '<small>' + esc(m.unit) + '</small>' : '';
+    var tilesHtml = m.tiles.map(function (mt) {
+      return '<div class="tile"><span>' + esc(mt.label || '—') + '</span><strong>' + esc(mt.value || '—') + '</strong></div>';
+    }).join('');
+    var chips = m.chips.length ? '<div class="badges">' + chipsHtml(m.chips) + '</div>' : '';
+    var lastRunHtml = m.lastRun
+      ? esc(fmtShortTime(m.lastRun.at)) + '<em class="run-trigger"> · ' + esc(fmtTrigger(m.lastRun.trigger)) + '</em>'
+      : '—';
+    var btnCls = 'btn relogin-btn' + (m.tone === 'red' ? ' attention' : '');
+    var noteTitle = String(m.note || '').replace(/"/g, '&quot;');
+    return '<article class="card" data-project="' + esc(p.id) + '" data-tone="' + esc(m.tone) + '" tabindex="0" aria-label="' + esc(m.displayName + '，' + m.pillText + '，点击查看详情') + '">' +
+      '<div class="svc-head">' +
+        '<div class="brand"><span class="mark ' + esc(p.markClass) + '">' + esc(p.mark) + '</span>' +
+          '<div><h2>' + esc(m.displayName) + '</h2><p title="' + esc(m.name) + '">' + esc(m.sub) + '</p></div>' +
         '</div>' +
-        '<span class="pill tone-' + esc(tone) + '"><span class="pill-dot"></span>' + esc(pillText) + '</span>' +
+        '<span class="pill tone-' + esc(m.tone) + '"><span class="pill-dot"></span>' + esc(m.pillText) + '</span>' +
       '</div>' +
-      '<div class="headline-block">' +
-        '<p class="headline tone-text-' + esc(tone) + '">' + esc(headline) + '</p>' +
-        (message ? '<p class="headline-msg">' + esc(message) + '</p>' : '') +
+      '<div class="pay">' +
+        '<div class="pay-k">' + esc(m.mainLabel) + '</div>' +
+        '<div class="pay-big"><span>' + esc(m.mainValue) + '</span>' + unitHtml + '</div>' +
+        (m.note ? '<p class="pay-note" title="' + noteTitle + '">' + esc(m.note) + '</p>' : '') +
       '</div>' +
-      '<div class="metrics">' + metricsHtml + '</div>' +
-      '<div class="card-foot">' +
-        '<div class="foot-row"><span class="k">最近一次运行</span>' + lastRunHtml + '</div>' +
-        updatedHtml +
-        (chips ? '<div class="foot-badges">' + chips + '</div>' : '') +
-        '<div class="card-actions">' +
-          '<button type="button" class="relogin-btn" data-relogin="' + esc(p.id) + '">' +
-            '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg>' +
-            '重新登录（云端扫码）' +
-          '</button>' +
-          '<a class="repo-link" href="' + esc(repo) + '" target="_blank" rel="noopener noreferrer">查看仓库 / 运行日志 ' + svgExternal() + '</a>' +
+      '<div class="tiles">' + tilesHtml + '</div>' +
+      chips +
+      '<div class="svc-foot">' +
+        '<div class="run"><span>最近运行</span><b>' + lastRunHtml + '</b></div>' +
+        '<div class="btns">' +
+          '<a class="btn link repo-link" href="' + esc(m.repo) + '" target="_blank" rel="noopener noreferrer" title="查看仓库 / 运行日志">日志 ' + svgExternal() + '</a>' +
+          '<button type="button" class="' + btnCls + '" data-relogin="' + esc(p.id) + '">' + svgRefresh() + '重新登录</button>' +
         '</div>' +
       '</div>' +
     '</article>';
@@ -227,7 +303,157 @@
     window.requestAnimationFrame(updateParallax);
   }
 
+  var latestById = {};
+  var detailProject = null;
+  var detailModal = null;
+  var heroNextTime = '—';
+  var heroNextNames = '';
+
+  function nextRunMinutes(id) {
+    var list = (SCHEDULES[id] || []).slice().sort(function (a, b) { return a - b; });
+    var now = cstParts();
+    var cur = now.h * 60 + now.min;
+    for (var i = 0; i < list.length; i += 1) if (list[i] > cur) return list[i];
+    return list.length ? list[0] : null;
+  }
+
+  function fmtMinutes(mins) {
+    if (mins == null) return '—';
+    return pad(Math.floor(mins / 60)) + ':' + pad(mins % 60);
+  }
+
+  function renderSchedule() {
+    var rows = [];
+    var earliest = null;
+    PROJECTS.forEach(function (p) {
+      var t = nextRunMinutes(p.id);
+      if (t != null && (earliest == null || t < earliest)) earliest = t;
+      rows.push({ p: p, t: t });
+    });
+    var now = cstParts();
+    var cur = now.h * 60 + now.min;
+    var names = rows.filter(function (r) { return r.t === earliest; }).map(function (r) { return SHORT_NAMES[r.p.id] || r.p.name; });
+    var nextTime = fmtMinutes(earliest);
+    var meta;
+    if (earliest == null) meta = '暂无定时计划';
+    else {
+      var diff = earliest - cur;
+      if (diff < 0) diff += 24 * 60;
+      var hrs = Math.floor(diff / 60);
+      var mins = diff % 60;
+      var eta = hrs > 0 ? (hrs + ' 小时 ' + mins + ' 分') : (mins + ' 分钟');
+      meta = '约 ' + eta + '后' + (names.length ? ' · ' + names.join(' / ') : '') + ' · GitHub Actions 定时触发';
+    }
+    setText('next-run-time', nextTime);
+    setText('next-run-meta', meta);
+    var tl = document.getElementById('schedule-timeline');
+    if (tl) {
+      tl.innerHTML = rows.map(function (r) {
+        var nm = SHORT_NAMES[r.p.id] || r.p.name.replace('每日签到', '');
+        return '<span class="tl-item' + (r.t === earliest ? ' next' : '') + '"><i></i><span>' + esc(nm) + '</span><b>' + esc(fmtMinutes(r.t)) + '</b></span>';
+      }).join('');
+    }
+    heroNextTime = nextTime;
+    heroNextNames = names.join(' / ');
+    return { nextTime: nextTime, names: names };
+  }
+
+  function renderOverview(dataById) {
+    var total = PROJECTS.length;
+    var loaded = 0, done = 0, attention = 0, pending = 0;
+    var totalReward = 0, hasReward = false;
+    var streaks = [];
+    var rowsHtml = [], segHtml = [];
+    var latestUpdated = 0;
+
+    PROJECTS.forEach(function (p) {
+      var data = dataById[p.id] || null;
+      var m = buildCardModel(p, data);
+      var state = m.state, tone = m.tone;
+      if (data) loaded += 1;
+      var isDone = !!data && isDoneState(state);
+      if (isDone) done += 1;
+      else if (state === 'pending') pending += 1;
+      else if (!data) attention += 1;
+      else if (tone === 'red' || tone === 'amber') attention += 1;
+
+      var rewardVal = data && data.metrics && data.metrics[0] ? data.metrics[0].value : null;
+      var num = parseMetricNumber(rewardVal);
+      if (isDone && num != null) { totalReward += num; hasReward = true; }
+
+      if (data && typeof data.streakOkDays === 'number') streaks.push(data.streakOkDays);
+
+      var unit = unitFromLabel(data && data.metrics && data.metrics[0] ? data.metrics[0].label : '');
+      var rewardText = '—';
+      if (data && rewardVal != null && rewardVal !== '—') rewardText = String(rewardVal) + (unit && isPlainNumberish(rewardVal) ? ' ' + unit : '');
+      else if (data) rewardText = m.headline || '暂无数据';
+
+      var statusText = isDone ? '已完成' : (state === 'pending' ? '待签到' : m.pillText);
+      var stateCls = isDone ? '' : (tone === 'red' ? ' red' : tone === 'amber' ? ' amber' : tone === 'blue' ? ' blue' : ' gray');
+      rowsHtml.push('<div class="svc-row" data-tone="' + esc(tone) + '">' +
+        '<span class="svc-dot"></span><b>' + esc(m.displayName) + '</b><em>' + esc(rewardText) + '</em>' +
+        '<span class="svc-state' + stateCls + '">' + (isDone ? '✓ ' : '') + esc(statusText) + '</span></div>');
+      segHtml.push('<i class="tone-' + esc(tone) + '"></i>');
+
+      if (data && data.updatedAt) {
+        var tt = Date.parse(data.updatedAt);
+        if (!isNaN(tt) && tt > latestUpdated) latestUpdated = tt;
+      }
+    });
+
+    var allComplete = loaded === total && done === total;
+    var headline;
+    if (!loaded) headline = '暂时无法<span>读取签到状态</span>。';
+    else if (allComplete) headline = '今天，一切<span>按计划完成</span>。';
+    else if (attention > 0) headline = '有一项，<span>需要你看一眼</span>。';
+    else if (pending > 0) headline = '今天的签到，<span>正在路上</span>。';
+    else headline = '今天的状态，<span>正在同步</span>。';
+    var titleEl = document.getElementById('hero-title');
+    if (titleEl) titleEl.innerHTML = headline;
+
+    var liveTone = allComplete ? 'green' : (attention > 0 || !loaded ? 'red' : (pending > 0 ? 'blue' : 'gray'));
+    var liveText = allComplete ? 'ALL GOOD' : (attention > 0 || !loaded ? 'NEEDS ATTENTION' : (pending > 0 ? 'IN PROGRESS' : 'SYNCING'));
+    var liveEl = document.getElementById('summary-live');
+    if (liveEl) liveEl.className = 'live tone-' + liveTone;
+    setText('summary-live-text', liveText);
+    setText('summary-done', loaded ? done : '—');
+    setText('summary-total', total);
+    var statusEl = document.getElementById('summary-status');
+    if (statusEl) {
+      statusEl.textContent = !loaded ? '读取失败' : (allComplete ? '全部已完成' : (attention > 0 ? '有 ' + attention + ' 项需查看' : (pending > 0 ? '等待今日签到' : '同步中')));
+      statusEl.className = attention > 0 || !loaded ? 'bad' : (pending > 0 ? 'warn' : '');
+    }
+    var streakMin = null;
+    streaks.forEach(function (n) { if (typeof n === 'number') streakMin = streakMin == null ? n : Math.min(streakMin, n); });
+    setText('summary-streak', '连续全勤 ' + (streakMin == null ? '—' : streakMin) + ' 天');
+    var listEl = document.getElementById('summary-list');
+    if (listEl) listEl.innerHTML = rowsHtml.join('');
+    var progEl = document.getElementById('summary-progress');
+    if (progEl) progEl.innerHTML = segHtml.join('');
+    setText('summary-total-reward', hasReward ? '+' + fmtNum(totalReward) : '—');
+
+    var sched = renderSchedule();
+    var nextTime = sched.nextTime;
+    var nextNames = sched.names.join(' / ');
+
+    var hr = document.getElementById('hero-right');
+    if (hr) {
+      var cls = attention > 0 || !loaded ? 'bad' : (pending > 0 || !allComplete ? 'warn' : '');
+      hr.className = 'hero-right' + (cls ? ' ' + cls : '');
+      hr.innerHTML = '<strong>' + (loaded ? done : '—') + ' / ' + total + '</strong> 项签到已完成<br>下次自动运行 <b>' + esc(nextTime) + '</b>' + (nextNames ? '（' + esc(nextNames) + '）' : '') + ' · 每 60 秒自动刷新';
+    }
+    var hm = document.getElementById('hero-meta');
+    if (hm) {
+      var mTone = attention > 0 || !loaded ? 'red' : (pending > 0 || !allComplete ? 'amber' : 'green');
+      var mLabel = !loaded ? '暂时无法读取' : (attention > 0 ? (done + ' / ' + total + ' 已完成 · ' + attention + ' 项需查看') : (done + ' / ' + total + ' 已完成'));
+      hm.innerHTML = '<b class="tone-' + mTone + '">' + esc(mLabel) + '</b><i></i><span>下次自动运行 ' + esc(nextTime) + '</span>';
+    }
+    var mu = document.getElementById('mobile-updated');
+    if (mu) mu.textContent = latestUpdated ? fmtClockShort(new Date(latestUpdated).toISOString()) : '—';
+  }
+
   function render(dataById) {
+    latestById = dataById || {};
     var root = document.getElementById('cards');
     var html = '';
     var newest = 0;
@@ -237,7 +463,7 @@
       var data = dataById[p.id] || null;
       var cardHtml = cardShell(p, data);
       if (firstRender) {
-        html += '<div class="card-motion reveal" style="--reveal-delay:' + (180 + index * 110) + 'ms">' + cardHtml + '</div>';
+        html += '<div class="card-motion reveal" style="--reveal-delay:' + (120 + index * 90) + 'ms">' + cardHtml + '</div>';
       } else {
         html += '<div class="card-motion is-in settled">' + cardHtml + '</div>';
       }
@@ -252,6 +478,8 @@
       hasRenderedCards = true;
       observeReveals(root);
     }
+    renderOverview(dataById);
+    if (detailProject) renderDetail(detailProject);
     window.requestAnimationFrame(updateParallax);
 
     var stale = document.getElementById('stale-warn');
@@ -263,11 +491,97 @@
     }
     if (anyOk && newest > 0 && Date.now() - newest > STALE_HOURS * 3600 * 1000) {
       var hrs = Math.floor((Date.now() - newest) / 3600000);
-      stale.textContent = '提示：状态数据已 ' + hrs + ' 小时未更新，Auto 任务可能暂停或状态同步失败，请到仓库 Actions 页面查看。';
+      stale.textContent = '提示：状态数据已 ' + hrs + ' 小时未更新，自动任务可能暂停或状态同步失败，请到仓库 Actions 页面查看。';
       stale.style.display = '';
     } else {
       stale.style.display = 'none';
     }
+  }
+
+  /* ------------------------- 手机端底部详情面板 ------------------------- */
+  function detailHtml(p) {
+    var data = latestById[p.id] || null;
+    var m = buildCardModel(p, data);
+    var unitHtml = m.showUnit ? '<small>' + esc(m.unit) + '</small>' : '';
+    var tilesHtml = m.tiles.map(function (mt) {
+      return '<div class="sheet-tile"><span>' + esc(mt.label || '—') + '</span><b>' + esc(mt.value || '—') + '</b></div>';
+    }).join('');
+    var runText = m.lastRun
+      ? esc(fmtShortTime(m.lastRun.at)) + ' · ' + esc(fmtTrigger(m.lastRun.trigger)) + ' · ' + esc(m.lastRun.ok === false ? (m.lastRun.label || '失败') : '成功')
+      : '暂无运行记录';
+    var chips = m.chips.length ? '<div class="sheet-chips">' + chipsHtml(m.chips) + '</div>' : '';
+    return '<div class="handle"></div>' +
+      '<div class="detail-head">' +
+        '<div class="sheet-brand"><span class="mark ' + esc(p.markClass) + '">' + esc(p.mark) + '</span>' +
+          '<div><b id="detail-title">' + esc(m.displayName) + '</b><small>' + esc(m.sub) + '</small></div>' +
+        '</div>' +
+        '<button type="button" class="close" data-detail-close aria-label="关闭详情">✕</button>' +
+      '</div>' +
+      '<div class="sheet-result">' +
+        '<span class="pill tone-' + esc(m.tone) + '"><span class="pill-dot"></span>' + esc(m.pillText) + '</span>' +
+        '<span class="sheet-time">' + (m.lastRun ? '运行于 ' + esc(fmtShortTime(m.lastRun.at)) + ' · ' + esc(m.lastRun.ok === false ? '失败' : '成功') : '暂无运行记录') + '</span>' +
+      '</div>' +
+      '<div class="sheet-pay"><b>' + esc(m.mainValue) + '</b>' + unitHtml + '<span>· ' + esc(m.mainLabel) + '</span></div>' +
+      (m.note ? '<div class="sheet-note">' + esc(m.note) + '</div>' : '') +
+      '<div class="sheet-tiles">' + tilesHtml + '</div>' +
+      '<div class="sheet-run"><span>最近运行</span><b>' + runText + '</b></div>' +
+      chips +
+      '<div class="sheet-actions">' +
+        '<button type="button" class="btn-primary" data-detail-relogin="' + esc(p.id) + '">' + svgRefresh() + '重新登录</button>' +
+        '<a class="btn-secondary" href="' + esc(m.repo) + '" target="_blank" rel="noopener noreferrer">查看运行记录 ' + svgExternal() + '</a>' +
+      '</div>' +
+      '<div class="sheet-tip"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M8 11V8a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="1.8"/></svg>重新登录会在云端更新凭据，无需电脑 · 不影响其他签到</div>';
+  }
+
+  function ensureDetailModal() {
+    var modal = document.getElementById('detail-modal');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'detail-modal';
+    modal.className = 'detail-backdrop';
+    modal.hidden = true;
+    modal.innerHTML = '<div class="detail-sheet" role="dialog" aria-modal="true" aria-labelledby="detail-title"></div>';
+    document.body.appendChild(modal);
+    modal.addEventListener('click', function (ev) {
+      if (ev.target === modal) { closeDetail(); return; }
+      var closeBtn = ev.target.closest ? ev.target.closest('[data-detail-close]') : null;
+      if (closeBtn) { closeDetail(); return; }
+      var reloginBtn = ev.target.closest ? ev.target.closest('[data-detail-relogin]') : null;
+      if (reloginBtn) {
+        var id = reloginBtn.getAttribute('data-detail-relogin');
+        closeDetail();
+        openRelogin(id);
+      }
+    });
+    return modal;
+  }
+
+  function isMobileViewport() {
+    return !!(window.matchMedia && window.matchMedia('(max-width: 720px)').matches);
+  }
+
+  function renderDetail(id) {
+    var p = projectById(id);
+    if (!p) return;
+    var modal = ensureDetailModal();
+    var sheet = modal.querySelector('.detail-sheet');
+    if (sheet) sheet.innerHTML = detailHtml(p);
+  }
+
+  function openDetail(id) {
+    if (!isMobileViewport() || !projectById(id)) return;
+    var modal = ensureDetailModal();
+    detailProject = id;
+    modal.hidden = false;
+    document.body.classList.add('sheet-open');
+    renderDetail(id);
+  }
+
+  function closeDetail() {
+    detailProject = null;
+    var modal = document.getElementById('detail-modal');
+    if (modal) modal.hidden = true;
+    document.body.classList.remove('sheet-open');
   }
 
   function loadOne(project) {
@@ -624,10 +938,24 @@
 
   document.addEventListener('click', function (ev) {
     var btn = ev.target.closest ? ev.target.closest('[data-relogin]') : null;
-    if (btn) { ev.preventDefault(); openRelogin(btn.getAttribute('data-relogin')); }
+    if (btn) { ev.preventDefault(); openRelogin(btn.getAttribute('data-relogin')); return; }
+    if (!isMobileViewport()) return;
+    // 手机端点卡片空白处 → 底部详情面板；按钮 / 链接保持各自功能
+    var interactive = ev.target.closest ? ev.target.closest('button, a, [data-relogin], [data-detail-close], [data-detail-relogin]') : null;
+    if (interactive) return;
+    var card = ev.target.closest ? ev.target.closest('#cards .card') : null;
+    if (card) openDetail(card.getAttribute('data-project'));
   });
   document.addEventListener('keydown', function (ev) {
-    if (ev.key === 'Escape' && reloginState.project) closeRelogin();
+    if (ev.key === 'Escape') {
+      if (reloginState.project) closeRelogin();
+      else if (detailProject) closeDetail();
+      return;
+    }
+    if ((ev.key === 'Enter' || ev.key === ' ') && isMobileViewport() && ev.target && ev.target.closest) {
+      var card = ev.target.closest('#cards .card');
+      if (card && ev.target === card) { ev.preventDefault(); openDetail(card.getAttribute('data-project')); }
+    }
   });
   // 从 GitHub 页面切回本页时立刻查一次（手机上切标签/切 App 回来都会触发），不用等自动轮询
   document.addEventListener('visibilitychange', function () {
@@ -776,7 +1104,9 @@
   }
 
   initMotion();
+  renderHeroDate();
   refresh();
+  setInterval(renderHeroDate, 60000);
   try {
     var qs = new URLSearchParams(window.location.search);
     var auto = qs.get('relogin');
