@@ -4,10 +4,10 @@
   "name": "TRAE 每日签到",
   "tagline": "Trae CN 每日签到 · GitHub Actions 定时",
   "repo": "https://github.com/livewithoutlife/trae-daily-checkin",
-  "updatedAt": "2026-12-25T15:55:10.821Z",
+  "updatedAt": "2026-12-26T06:29:39.736Z",
   "tz": "Asia/Shanghai",
   "today": {
-    "date": "2026-12-25",
+    "date": "2026-12-26",
     "state": "success",
     "ok": true,
     "headline": "今日签到成功 +50 积分",
@@ -28,18 +28,18 @@
     },
     {
       "label": "连续正常",
-      "value": "6 天",
+      "value": "7 天",
       "sub": "任务每日运行正常",
       "tone": "green"
     }
   ],
   "lastRun": {
-    "at": "2026-12-25T06:47:26.582Z",
+    "at": "2026-12-26T06:29:38.223Z",
     "ok": true,
     "trigger": "cli",
     "label": "签到成功"
   },
-  "streakOkDays": 6,
+  "streakOkDays": 7,
   "auth": {
     "ok": true,
     "expiredAt": null
