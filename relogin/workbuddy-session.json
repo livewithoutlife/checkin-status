@@ -1,8 +1,7 @@
 {
   "project": "workbuddy",
-  "startedAt": "2026-12-20T23:38:49.697Z",
-  "expiresAt": "2026-12-20T23:46:49.697Z",
-  "status": "failed",
-  "finishedAt": "2026-12-20T23:46:51.476Z",
-  "message": "等待扫码超时，二维码已失效；请在手机上重新点一次「重新登录」"
+  "startedAt": "2026-12-26T08:34:34.032Z",
+  "expiresAt": "2026-12-26T08:42:34.032Z",
+  "status": "starting",
+  "message": "正在打开 WorkBuddy 登录页生成微信二维码…"
 }
