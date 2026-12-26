@@ -4,14 +4,14 @@
   "name": "WorkBuddy 每日签到",
   "tagline": "WorkBuddy 每日签到领积分 · GitHub Actions 定时",
   "repo": "https://github.com/livewithoutlife/workbuddy-daily-checkin",
-  "updatedAt": "2026-12-26T08:55:29.647Z",
+  "updatedAt": "2026-12-26T16:37:10.550Z",
   "tz": "Asia/Shanghai",
   "today": {
-    "date": "2026-12-26",
-    "state": "none",
-    "ok": null,
-    "headline": "暂无账号数据",
-    "message": "还没有导入签到凭据。"
+    "date": "2026-12-27",
+    "state": "error",
+    "ok": false,
+    "headline": "签到失败，稍后自动重试",
+    "message": "WorkBuddy 接口 HTTP 400：{\"code\":10001,\"msg\":\"今天已签到，请明天再来\",\"requestId\":\"3c2be168-7846-4f55-93d5-884980a2b452\"}"
   },
   "metrics": [
     {
@@ -33,8 +33,16 @@
       "tone": "cool"
     }
   ],
-  "lastRun": null,
+  "lastRun": {
+    "at": "2026-12-26T16:37:08.539Z",
+    "ok": false,
+    "trigger": "actions:workflow_dispatch",
+    "label": "签到失败"
+  },
   "streakOkDays": 0,
-  "auth": null,
-  "accounts": 0
+  "auth": {
+    "ok": true,
+    "expiredAt": null
+  },
+  "accounts": 1
 }
