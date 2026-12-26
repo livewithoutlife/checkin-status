@@ -1,4 +1,4 @@
-/* 每日自动签到 · 运行看板 v3.0 —— 纯静态前端：读取 status/*.json 并渲染（桌面 Bento + 手机卡片流） */
+/* 每日自动签到 · 运行看板 v3.1 —— 纯静态前端：读取 status/*.json 并渲染（桌面 Bento + 手机原生列表 / 原地展开） */
 (function () {
   'use strict';
 
@@ -147,6 +147,22 @@
     return state === 'success' || state === 'already' || state === 'skipped';
   }
 
+  function shortMetricLabel(label) {
+    var str = String(label || '');
+    if (str.indexOf('连续') >= 0) return '连续';
+    if (str.indexOf('额外') >= 0) return '额外';
+    if (str.indexOf('余额') >= 0) return '余额';
+    if (str.indexOf('累计') >= 0) return '累计';
+    return str;
+  }
+
+  function formatMetricValue(v) {
+    var str = String(v == null ? '' : v).trim();
+    var n = parseMetricNumber(str);
+    if (n != null && /^\d[\d,.]*$/.test(str) && str.replace(/[^\d]/g, '').length >= 4) return fmtNum(n);
+    return str;
+  }
+
   function buildCardModel(p, data) {
     var state = (data && data.today && data.today.state) || (data ? 'unknown' : 'none');
     var meta = STATE_META[state] || STATE_META.unknown;
@@ -179,11 +195,20 @@
       }
       if (typeof data.accounts === 'number' && data.accounts > 0) chips.push({ cls: '', text: '账号数 ' + data.accounts });
     }
+    var shortStats = [];
+    if (data) {
+      tiles.forEach(function (mt) {
+        if (!mt || !mt.label || mt.label === '—') return;
+        var shortVal = formatMetricValue(mt.value);
+        if (!shortVal || shortVal === '—') return;
+        shortStats.push(shortMetricLabel(mt.label) + ' ' + shortVal);
+      });
+    }
     return {
       p: p, data: data, state: state, meta: meta, tone: tone, name: name, displayName: displayName,
       sub: sub, repo: repo, pillText: pillText, headline: headline, message: message, metrics: metrics,
       mainLabel: mainLabel, mainValue: mainValue, unit: unit, showUnit: showUnit, note: note,
-      lastRun: lastRun, chips: chips, tiles: tiles
+      lastRun: lastRun, chips: chips, tiles: tiles, shortStats: shortStats
     };
   }
 
@@ -204,7 +229,45 @@
       : '—';
     var btnCls = 'btn relogin-btn' + (m.tone === 'red' ? ' attention' : '');
     var noteTitle = String(m.note || '').replace(/"/g, '&quot;');
-    return '<article class="card" data-project="' + esc(p.id) + '" data-tone="' + esc(m.tone) + '" tabindex="0" aria-label="' + esc(m.displayName + '，' + m.pillText + '，点击查看详情') + '">' +
+
+    /* 手机端（v3.1 方案 F）：原生列表行 + 原地展开面板 */
+    var isOpen = expandedProject === p.id;
+    var mSub = '<em class="m-status tone-' + esc(m.tone) + '">' + esc(m.pillText) + '</em>' +
+      (m.shortStats.length ? ' · ' + esc(m.shortStats.join(' · ')) : (m.data ? '' : ' · 稍后自动重试'));
+    var mUnit = m.unit ? '<span>' + esc(m.unit) + '</span>' : '';
+    var expTiles = m.tiles.map(function (mt) {
+      return '<div class="m-exp-stat"><span>' + esc(mt.label || '—') + '</span><b>' + esc(formatMetricValue(mt.value) || '—') + '</b></div>';
+    }).join('');
+    var expRun = m.lastRun
+      ? esc(fmtShortTime(m.lastRun.at)) + ' · ' + esc(fmtTrigger(m.lastRun.trigger)) + ' · ' + esc(m.lastRun.ok === false ? (m.lastRun.label || '失败') : '成功')
+      : '暂无运行记录';
+    var expNote = m.note || m.headline || '';
+    var expChips = m.chips.length ? '<div class="m-exp-chips">' + chipsHtml(m.chips) + '</div>' : '';
+    var expChevron = '<svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="m5 3 4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    var lockSvg = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M8 11V8a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="1.8"/></svg>';
+    var mobileHtml =
+      '<div class="m-row">' +
+        '<span class="mark ' + esc(p.markClass) + '">' + esc(p.mark) + '</span>' +
+        '<div class="m-info">' +
+          '<b class="m-name">' + esc(m.displayName) + '</b>' +
+          '<span class="m-sub">' + mSub + '</span>' +
+        '</div>' +
+        '<div class="m-amt"><b>' + esc(m.mainValue) + '</b>' + mUnit + '</div>' +
+        '<span class="m-chev" aria-hidden="true">' + expChevron + '</span>' +
+      '</div>' +
+      '<div class="m-exp" id="m-exp-' + esc(p.id) + '">' +
+        (expNote ? '<p class="m-exp-desc">' + esc(expNote) + '</p>' : '') +
+        (m.data ? '<div class="m-exp-grid">' + expTiles + '</div>' : '') +
+        '<div class="m-exp-run"><span>最近运行</span><b>' + esc(expRun) + '</b></div>' +
+        expChips +
+        '<div class="m-exp-actions">' +
+          '<button type="button" class="btn-primary" data-relogin="' + esc(p.id) + '">' + svgRefresh() + '重新登录</button>' +
+          '<a class="m-log-btn" href="' + esc(m.repo) + '" target="_blank" rel="noopener noreferrer">运行日志 ' + svgExternal() + '</a>' +
+        '</div>' +
+        '<div class="m-exp-tip">' + lockSvg + '重新登录会在云端更新凭据，无需电脑 · 不影响其他签到</div>' +
+      '</div>';
+
+    return '<article class="card' + (isOpen ? ' is-open' : '') + '" data-project="' + esc(p.id) + '" data-tone="' + esc(m.tone) + '" data-expanded="' + (isOpen ? 'true' : 'false') + '" tabindex="0" aria-expanded="' + (isOpen ? 'true' : 'false') + '" aria-label="' + esc(m.displayName + '，' + m.pillText + '，点击展开详情') + '">' +
       '<div class="svc-head">' +
         '<div class="brand"><span class="mark ' + esc(p.markClass) + '">' + esc(p.mark) + '</span>' +
           '<div><h2>' + esc(m.displayName) + '</h2><p title="' + esc(m.name) + '">' + esc(m.sub) + '</p></div>' +
@@ -225,6 +288,7 @@
           '<button type="button" class="' + btnCls + '" data-relogin="' + esc(p.id) + '">' + svgRefresh() + '重新登录</button>' +
         '</div>' +
       '</div>' +
+      mobileHtml +
     '</article>';
   }
 
@@ -304,8 +368,7 @@
   }
 
   var latestById = {};
-  var detailProject = null;
-  var detailModal = null;
+  var expandedProject = null;
   var heroNextTime = '—';
   var heroNextNames = '';
 
@@ -335,13 +398,15 @@
     var names = rows.filter(function (r) { return r.t === earliest; }).map(function (r) { return SHORT_NAMES[r.p.id] || r.p.name; });
     var nextTime = fmtMinutes(earliest);
     var meta;
-    if (earliest == null) meta = '暂无定时计划';
+    var etaText = '';
+    if (earliest == null) { meta = '暂无定时计划'; etaText = '暂无定时计划'; }
     else {
       var diff = earliest - cur;
       if (diff < 0) diff += 24 * 60;
       var hrs = Math.floor(diff / 60);
       var mins = diff % 60;
       var eta = hrs > 0 ? (hrs + ' 小时 ' + mins + ' 分') : (mins + ' 分钟');
+      etaText = '约 ' + eta + '后';
       meta = '约 ' + eta + '后' + (names.length ? ' · ' + names.join(' / ') : '') + ' · GitHub Actions 定时触发';
     }
     setText('next-run-time', nextTime);
@@ -352,6 +417,15 @@
         var nm = SHORT_NAMES[r.p.id] || r.p.name.replace('每日签到', '');
         return '<span class="tl-item' + (r.t === earliest ? ' next' : '') + '"><i></i><span>' + esc(nm) + '</span><b>' + esc(fmtMinutes(r.t)) + '</b></span>';
       }).join('');
+    }
+    setText('ma-next-time', nextTime);
+    setText('ma-eta', etaText);
+    var maSteps = document.getElementById('ma-steps');
+    if (maSteps) {
+      maSteps.innerHTML = rows.map(function (r) {
+        var nm = SHORT_NAMES[r.p.id] || r.p.name.replace('每日签到', '');
+        return '<span class="ma-step" data-project="' + esc(r.p.id) + '"><i></i><b>' + esc(fmtMinutes(r.t)) + '</b><span>' + esc(nm) + '</span></span>';
+      }).join('<em class="ma-line" aria-hidden="true"></em>');
     }
     heroNextTime = nextTime;
     heroNextNames = names.join(' / ');
@@ -404,7 +478,7 @@
     var allComplete = loaded === total && done === total;
     var headline;
     if (!loaded) headline = '暂时无法<span>读取签到状态</span>。';
-    else if (allComplete) headline = '今天，一切<span>按计划完成</span>。';
+    else if (allComplete) headline = '今天，<span>全部签好了</span>。';
     else if (attention > 0) headline = '有一项，<span>需要你看一眼</span>。';
     else if (pending > 0) headline = '今天的签到，<span>正在路上</span>。';
     else headline = '今天的状态，<span>正在同步</span>。';
@@ -446,7 +520,8 @@
     if (hm) {
       var mTone = attention > 0 || !loaded ? 'red' : (pending > 0 || !allComplete ? 'amber' : 'green');
       var mLabel = !loaded ? '暂时无法读取' : (attention > 0 ? (done + ' / ' + total + ' 已完成 · ' + attention + ' 项需查看') : (done + ' / ' + total + ' 已完成'));
-      hm.innerHTML = '<b class="tone-' + mTone + '">' + esc(mLabel) + '</b><i></i><span>下次自动运行 ' + esc(nextTime) + '</span>';
+      if (allComplete) mLabel = '✓ ' + mLabel;
+      hm.innerHTML = '<b class="tone-' + mTone + '">' + esc(mLabel) + '</b><i></i><span>下次 ' + esc(nextTime) + (nextNames ? ' · ' + esc(nextNames) : '') + '</span>';
     }
     var mu = document.getElementById('mobile-updated');
     if (mu) mu.textContent = latestUpdated ? fmtClockShort(new Date(latestUpdated).toISOString()) : '—';
@@ -474,12 +549,12 @@
       }
     });
     root.innerHTML = html;
+    if (expandedProject) syncExpandedCards();
     if (firstRender) {
       hasRenderedCards = true;
       observeReveals(root);
     }
     renderOverview(dataById);
-    if (detailProject) renderDetail(detailProject);
     window.requestAnimationFrame(updateParallax);
 
     var stale = document.getElementById('stale-warn');
@@ -498,92 +573,39 @@
     }
   }
 
-  /* ------------------------- 手机端底部详情面板 ------------------------- */
-  function detailHtml(p) {
-    var data = latestById[p.id] || null;
-    var m = buildCardModel(p, data);
-    var unitHtml = m.showUnit ? '<small>' + esc(m.unit) + '</small>' : '';
-    var tilesHtml = m.tiles.map(function (mt) {
-      return '<div class="sheet-tile"><span>' + esc(mt.label || '—') + '</span><b>' + esc(mt.value || '—') + '</b></div>';
-    }).join('');
-    var runText = m.lastRun
-      ? esc(fmtShortTime(m.lastRun.at)) + ' · ' + esc(fmtTrigger(m.lastRun.trigger)) + ' · ' + esc(m.lastRun.ok === false ? (m.lastRun.label || '失败') : '成功')
-      : '暂无运行记录';
-    var chips = m.chips.length ? '<div class="sheet-chips">' + chipsHtml(m.chips) + '</div>' : '';
-    return '<div class="handle"></div>' +
-      '<div class="detail-head">' +
-        '<div class="sheet-brand"><span class="mark ' + esc(p.markClass) + '">' + esc(p.mark) + '</span>' +
-          '<div><b id="detail-title">' + esc(m.displayName) + '</b><small>' + esc(m.sub) + '</small></div>' +
-        '</div>' +
-        '<button type="button" class="close" data-detail-close aria-label="关闭详情">✕</button>' +
-      '</div>' +
-      '<div class="sheet-result">' +
-        '<span class="pill tone-' + esc(m.tone) + '"><span class="pill-dot"></span>' + esc(m.pillText) + '</span>' +
-        '<span class="sheet-time">' + (m.lastRun ? '运行于 ' + esc(fmtShortTime(m.lastRun.at)) + ' · ' + esc(m.lastRun.ok === false ? '失败' : '成功') : '暂无运行记录') + '</span>' +
-      '</div>' +
-      '<div class="sheet-pay"><b>' + esc(m.mainValue) + '</b>' + unitHtml + '<span>· ' + esc(m.mainLabel) + '</span></div>' +
-      (m.note ? '<div class="sheet-note">' + esc(m.note) + '</div>' : '') +
-      '<div class="sheet-tiles">' + tilesHtml + '</div>' +
-      '<div class="sheet-run"><span>最近运行</span><b>' + runText + '</b></div>' +
-      chips +
-      '<div class="sheet-actions">' +
-        '<button type="button" class="btn-primary" data-detail-relogin="' + esc(p.id) + '">' + svgRefresh() + '重新登录</button>' +
-        '<a class="btn-secondary" href="' + esc(m.repo) + '" target="_blank" rel="noopener noreferrer">查看运行记录 ' + svgExternal() + '</a>' +
-      '</div>' +
-      '<div class="sheet-tip"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M8 11V8a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="1.8"/></svg>重新登录会在云端更新凭据，无需电脑 · 不影响其他签到</div>';
-  }
-
-  function ensureDetailModal() {
-    var modal = document.getElementById('detail-modal');
-    if (modal) return modal;
-    modal = document.createElement('div');
-    modal.id = 'detail-modal';
-    modal.className = 'detail-backdrop';
-    modal.hidden = true;
-    modal.innerHTML = '<div class="detail-sheet" role="dialog" aria-modal="true" aria-labelledby="detail-title"></div>';
-    document.body.appendChild(modal);
-    modal.addEventListener('click', function (ev) {
-      if (ev.target === modal) { closeDetail(); return; }
-      var closeBtn = ev.target.closest ? ev.target.closest('[data-detail-close]') : null;
-      if (closeBtn) { closeDetail(); return; }
-      var reloginBtn = ev.target.closest ? ev.target.closest('[data-detail-relogin]') : null;
-      if (reloginBtn) {
-        var id = reloginBtn.getAttribute('data-detail-relogin');
-        closeDetail();
-        openRelogin(id);
-      }
-    });
-    return modal;
-  }
-
+  /* ------------------------- 手机端：点一行原地展开详情 ------------------------- */
   function isMobileViewport() {
     return !!(window.matchMedia && window.matchMedia('(max-width: 720px)').matches);
   }
 
-  function renderDetail(id) {
-    var p = projectById(id);
-    if (!p) return;
-    var modal = ensureDetailModal();
-    var sheet = modal.querySelector('.detail-sheet');
-    if (sheet) sheet.innerHTML = detailHtml(p);
+  function syncExpandedCards() {
+    var cards = document.querySelectorAll('#cards .card');
+    for (var i = 0; i < cards.length; i += 1) {
+      var c = cards[i];
+      var open = expandedProject === c.getAttribute('data-project');
+      c.setAttribute('data-expanded', open ? 'true' : 'false');
+      c.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) c.classList.add('is-open');
+      else c.classList.remove('is-open');
+    }
   }
 
-  function openDetail(id) {
+  function toggleExpand(id) {
     if (!isMobileViewport() || !projectById(id)) return;
-    var modal = ensureDetailModal();
-    detailProject = id;
-    modal.hidden = false;
-    document.body.classList.add('sheet-open');
-    renderDetail(id);
+    expandedProject = expandedProject === id ? null : id;
+    syncExpandedCards();
+    if (expandedProject === id) {
+      var sel = '#cards .card[data-project="' + id + '"]';
+      var card = document.querySelector(sel);
+      if (card) {
+        window.setTimeout(function () {
+          if (card && expandedProject === id && isMobileViewport()) {
+            card.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+          }
+        }, 160);
+      }
+    }
   }
-
-  function closeDetail() {
-    detailProject = null;
-    var modal = document.getElementById('detail-modal');
-    if (modal) modal.hidden = true;
-    document.body.classList.remove('sheet-open');
-  }
-
   function loadOne(project) {
     var url = './status/' + project.id + '.json?t=' + Date.now();
     return fetch(url, { cache: 'no-store' }).then(function (res) {
@@ -940,21 +962,19 @@
     var btn = ev.target.closest ? ev.target.closest('[data-relogin]') : null;
     if (btn) { ev.preventDefault(); openRelogin(btn.getAttribute('data-relogin')); return; }
     if (!isMobileViewport()) return;
-    // 手机端点卡片空白处 → 底部详情面板；按钮 / 链接保持各自功能
-    var interactive = ev.target.closest ? ev.target.closest('button, a, [data-relogin], [data-detail-close], [data-detail-relogin]') : null;
-    if (interactive) return;
+    // 方案 F：手机端点一行空白处原地展开 / 收起；展开面板里的按钮和链接保持各自功能
+    if (ev.target.closest && ev.target.closest('.m-exp')) return;
     var card = ev.target.closest ? ev.target.closest('#cards .card') : null;
-    if (card) openDetail(card.getAttribute('data-project'));
+    if (card) toggleExpand(card.getAttribute('data-project'));
   });
   document.addEventListener('keydown', function (ev) {
     if (ev.key === 'Escape') {
       if (reloginState.project) closeRelogin();
-      else if (detailProject) closeDetail();
       return;
     }
     if ((ev.key === 'Enter' || ev.key === ' ') && isMobileViewport() && ev.target && ev.target.closest) {
       var card = ev.target.closest('#cards .card');
-      if (card && ev.target === card) { ev.preventDefault(); openDetail(card.getAttribute('data-project')); }
+      if (card && ev.target === card) { ev.preventDefault(); toggleExpand(card.getAttribute('data-project')); }
     }
   });
   // 从 GitHub 页面切回本页时立刻查一次（手机上切标签/切 App 回来都会触发），不用等自动轮询
@@ -1020,6 +1040,7 @@
     setWeatherText('weather-icon', info.icon);
     setWeatherText('weather-temp', (t == null ? '—' : t + '°C'));
     setWeatherText('weather-desc', info.text + ' · 体感 ' + (roundTemp(cur.apparent_temperature) == null ? '—' : roundTemp(cur.apparent_temperature) + '°C'));
+    setWeatherText('weather-desc-mobile', info.text);
     setWeatherText('weather-range', hi == null && lo == null ? '—' : (hi == null ? '—' : hi + '°C') + ' / ' + (lo == null ? '—' : lo + '°C'));
     var rain = daily.precipitation_probability_max && daily.precipitation_probability_max[0];
     setWeatherText('weather-rain', rain == null ? '—' : Math.round(Number(rain)) + '%');
@@ -1040,6 +1061,7 @@
   function loadWeather() {
     var card = document.getElementById('weather-card');
     if (!card) return;
+    setWeatherText('weather-desc-mobile', '');
     var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(weatherCity.latitude) +
       '&longitude=' + encodeURIComponent(weatherCity.longitude) +
       '&timezone=Asia%2FShanghai&forecast_days=1' +
@@ -1056,6 +1078,7 @@
       })
       .catch(function () {
         setWeatherText('weather-desc', '天气加载失败，稍后自动重试');
+        setWeatherText('weather-desc-mobile', '加载失败');
       });
   }
 

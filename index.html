@@ -6,9 +6,9 @@
   <title>每日自动签到 · 运行看板</title>
   <meta name="description" content="TRAE、豆包与 WorkBuddy 每日自动签到任务运行看板：今日签到结果、奖励额度、连续签到天数、天气与最近运行时间，每次运行后自动更新。" />
   <meta name="theme-color" content="#0b0f19" />
-  <meta name="version" content="v3.0" />
+  <meta name="version" content="v3.1" />
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
-  <link rel="stylesheet" href="./assets/style.css?v=3.0" />
+  <link rel="stylesheet" href="./assets/style.css?v=3.1" />
 </head>
 <body id="top">
   <div class="bg-glow bg-glow-a" aria-hidden="true"></div>
@@ -81,6 +81,7 @@
           <div class="weather-place">
             <div class="weather-city-row">
               <span class="weather-city" id="weather-city">贵港</span>
+              <span class="weather-desc-mobile" id="weather-desc-mobile">…</span>
               <button type="button" class="weather-city-btn" id="weather-city-btn" title="切换天气城市">切换城市</button>
               <span class="weather-desc" id="weather-desc">正在获取今日天气…</span>
             </div>
@@ -108,14 +109,18 @@
 
     <section class="cards-section" id="status">
       <div class="mobile-section-head">
-        <span>签到状态</span>
-        <em>更新于 <span id="mobile-updated">—</span></em>
+        <span>签到服务</span>
+        <em>更新于 <span id="mobile-updated">—</span> · 点按展开</em>
       </div>
       <p class="stale-warn" id="stale-warn" style="display:none" role="status"></p>
       <div class="cards" id="cards" aria-live="polite">
         <div class="card-motion skeleton-card"><div class="sk sk-head"></div><div class="sk sk-big"></div><div class="sk sk-line"></div><div class="sk sk-row"></div></div>
         <div class="card-motion skeleton-card"><div class="sk sk-head"></div><div class="sk sk-big"></div><div class="sk sk-line"></div><div class="sk sk-row"></div></div>
         <div class="card-motion skeleton-card"><div class="sk sk-head"></div><div class="sk sk-big"></div><div class="sk sk-line"></div><div class="sk sk-row"></div></div>
+      </div>
+      <div class="mobile-auto" id="mobile-auto" aria-label="自动运行时间">
+        <div class="ma-head"><b>自动运行</b><span>下次 <b id="ma-next-time">—</b> · <em id="ma-eta">正在计算…</em></span></div>
+        <div class="ma-steps" id="ma-steps" aria-live="polite"></div>
       </div>
     </section>
 
@@ -134,6 +139,6 @@
   </main>
 
   <noscript><p class="noscript-note">需要启用 JavaScript 才能加载签到状态。</p></noscript>
-  <script src="./assets/app.js?v=3.0"></script>
+  <script src="./assets/app.js?v=3.1"></script>
 </body>
 </html>
