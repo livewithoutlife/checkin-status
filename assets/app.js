@@ -1,4 +1,4 @@
-/* 每日自动签到 · 运行看板 v3.1 —— 纯静态前端：读取 status/*.json 并渲染（桌面 Bento + 手机原生列表 / 原地展开） */
+/* 每日自动签到 · 运行看板 v3.2 —— 纯静态前端：读取 status/*.json 并渲染（桌面 Bento + 手机方案 I 极简大排版 / 顶部分页 / 独立详情） */
 (function () {
   'use strict';
 
@@ -230,44 +230,7 @@
     var btnCls = 'btn relogin-btn' + (m.tone === 'red' ? ' attention' : '');
     var noteTitle = String(m.note || '').replace(/"/g, '&quot;');
 
-    /* 手机端（v3.1 方案 F）：原生列表行 + 原地展开面板 */
-    var isOpen = expandedProject === p.id;
-    var mSub = '<em class="m-status tone-' + esc(m.tone) + '">' + esc(m.pillText) + '</em>' +
-      (m.shortStats.length ? ' · ' + esc(m.shortStats.join(' · ')) : (m.data ? '' : ' · 稍后自动重试'));
-    var mUnit = m.unit ? '<span>' + esc(m.unit) + '</span>' : '';
-    var expTiles = m.tiles.map(function (mt) {
-      return '<div class="m-exp-stat"><span>' + esc(mt.label || '—') + '</span><b>' + esc(formatMetricValue(mt.value) || '—') + '</b></div>';
-    }).join('');
-    var expRun = m.lastRun
-      ? esc(fmtShortTime(m.lastRun.at)) + ' · ' + esc(fmtTrigger(m.lastRun.trigger)) + ' · ' + esc(m.lastRun.ok === false ? (m.lastRun.label || '失败') : '成功')
-      : '暂无运行记录';
-    var expNote = m.note || m.headline || '';
-    var expChips = m.chips.length ? '<div class="m-exp-chips">' + chipsHtml(m.chips) + '</div>' : '';
-    var expChevron = '<svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="m5 3 4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    var lockSvg = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M8 11V8a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="1.8"/></svg>';
-    var mobileHtml =
-      '<div class="m-row">' +
-        '<span class="mark ' + esc(p.markClass) + '">' + esc(p.mark) + '</span>' +
-        '<div class="m-info">' +
-          '<b class="m-name">' + esc(m.displayName) + '</b>' +
-          '<span class="m-sub">' + mSub + '</span>' +
-        '</div>' +
-        '<div class="m-amt"><b>' + esc(m.mainValue) + '</b>' + mUnit + '</div>' +
-        '<span class="m-chev" aria-hidden="true">' + expChevron + '</span>' +
-      '</div>' +
-      '<div class="m-exp" id="m-exp-' + esc(p.id) + '">' +
-        (expNote ? '<p class="m-exp-desc">' + esc(expNote) + '</p>' : '') +
-        (m.data ? '<div class="m-exp-grid">' + expTiles + '</div>' : '') +
-        '<div class="m-exp-run"><span>最近运行</span><b>' + esc(expRun) + '</b></div>' +
-        expChips +
-        '<div class="m-exp-actions">' +
-          '<button type="button" class="btn-primary" data-relogin="' + esc(p.id) + '">' + svgRefresh() + '重新登录</button>' +
-          '<a class="m-log-btn" href="' + esc(m.repo) + '" target="_blank" rel="noopener noreferrer">运行日志 ' + svgExternal() + '</a>' +
-        '</div>' +
-        '<div class="m-exp-tip">' + lockSvg + '重新登录会在云端更新凭据，无需电脑 · 不影响其他签到</div>' +
-      '</div>';
-
-    return '<article class="card' + (isOpen ? ' is-open' : '') + '" data-project="' + esc(p.id) + '" data-tone="' + esc(m.tone) + '" data-expanded="' + (isOpen ? 'true' : 'false') + '" tabindex="0" aria-expanded="' + (isOpen ? 'true' : 'false') + '" aria-label="' + esc(m.displayName + '，' + m.pillText + '，点击展开详情') + '">' +
+    return '<article class="card" data-project="' + esc(p.id) + '" data-tone="' + esc(m.tone) + '">' +
       '<div class="svc-head">' +
         '<div class="brand"><span class="mark ' + esc(p.markClass) + '">' + esc(p.mark) + '</span>' +
           '<div><h2>' + esc(m.displayName) + '</h2><p title="' + esc(m.name) + '">' + esc(m.sub) + '</p></div>' +
@@ -288,7 +251,6 @@
           '<button type="button" class="' + btnCls + '" data-relogin="' + esc(p.id) + '">' + svgRefresh() + '重新登录</button>' +
         '</div>' +
       '</div>' +
-      mobileHtml +
     '</article>';
   }
 
@@ -368,7 +330,8 @@
   }
 
   var latestById = {};
-  var expandedProject = null;
+  var mobileView = 'checkin'; // checkin | detail | weather | run
+  var detailProject = null;
   var heroNextTime = '—';
   var heroNextNames = '';
 
@@ -418,14 +381,25 @@
         return '<span class="tl-item' + (r.t === earliest ? ' next' : '') + '"><i></i><span>' + esc(nm) + '</span><b>' + esc(fmtMinutes(r.t)) + '</b></span>';
       }).join('');
     }
-    setText('ma-next-time', nextTime);
-    setText('ma-eta', etaText);
-    var maSteps = document.getElementById('ma-steps');
-    if (maSteps) {
-      maSteps.innerHTML = rows.map(function (r) {
+    var dayLabel = earliest == null ? '' : (earliest > cur ? '今天' : '明天');
+    setText('m-next-line', earliest == null ? '暂无定时计划' : (dayLabel + ' ' + nextTime + (names.length ? ' · ' + names.join(' / ') : '')));
+    setText('mr-next-time', nextTime);
+    setText('mr-next-eta', earliest == null ? '暂无定时计划' : (dayLabel + ' · ' + etaText + (names.length ? ' · ' + names.join(' / ') : '')));
+    var mrList = document.getElementById('mr-list');
+    if (mrList) {
+      var hints = {
+        trae: '每 2 小时 · 08:30–22:30',
+        doubao: '每日 00:05 / 00:35 / 08:30',
+        workbuddy: '每日 00:10 / 00:40 / 08:40'
+      };
+      mrList.innerHTML = rows.map(function (r) {
         var nm = SHORT_NAMES[r.p.id] || r.p.name.replace('每日签到', '');
-        return '<span class="ma-step" data-project="' + esc(r.p.id) + '"><i></i><b>' + esc(fmtMinutes(r.t)) + '</b><span>' + esc(nm) + '</span></span>';
-      }).join('<em class="ma-line" aria-hidden="true"></em>');
+        return '<div class="mr-row' + (r.t === earliest ? ' is-next' : '') + '" data-project="' + esc(r.p.id) + '">' +
+          '<span class="mark ' + esc(r.p.markClass) + '">' + esc(r.p.mark) + '</span>' +
+          '<div class="mr-info"><b>' + esc(nm) + '</b><span>' + esc(hints[r.p.id] || 'GitHub Actions 定时触发') + '</span></div>' +
+          '<div class="mr-right"><b>' + esc(fmtMinutes(r.t)) + '</b><span>下次</span></div>' +
+        '</div>';
+      }).join('');
     }
     heroNextTime = nextTime;
     heroNextNames = names.join(' / ');
@@ -523,8 +497,6 @@
       if (allComplete) mLabel = '✓ ' + mLabel;
       hm.innerHTML = '<b class="tone-' + mTone + '">' + esc(mLabel) + '</b><i></i><span>下次 ' + esc(nextTime) + (nextNames ? ' · ' + esc(nextNames) : '') + '</span>';
     }
-    var mu = document.getElementById('mobile-updated');
-    if (mu) mu.textContent = latestUpdated ? fmtClockShort(new Date(latestUpdated).toISOString()) : '—';
   }
 
   function render(dataById) {
@@ -549,12 +521,12 @@
       }
     });
     root.innerHTML = html;
-    if (expandedProject) syncExpandedCards();
     if (firstRender) {
       hasRenderedCards = true;
       observeReveals(root);
     }
     renderOverview(dataById);
+    renderMobileCheckin(dataById);
     window.requestAnimationFrame(updateParallax);
 
     var stale = document.getElementById('stale-warn');
@@ -564,48 +536,176 @@
       stale.className = 'stale-warn';
       root.parentNode.insertBefore(stale, root);
     }
+    var staleMsg = '';
     if (anyOk && newest > 0 && Date.now() - newest > STALE_HOURS * 3600 * 1000) {
       var hrs = Math.floor((Date.now() - newest) / 3600000);
-      stale.textContent = '提示：状态数据已 ' + hrs + ' 小时未更新，自动任务可能暂停或状态同步失败，请到仓库 Actions 页面查看。';
+      staleMsg = '提示：状态数据已 ' + hrs + ' 小时未更新，自动任务可能暂停或状态同步失败，请到仓库 Actions 页面查看。';
+      stale.textContent = staleMsg;
       stale.style.display = '';
     } else {
       stale.style.display = 'none';
     }
+    var mStale = document.getElementById('m-stale');
+    if (mStale) {
+      if (staleMsg) { mStale.textContent = staleMsg; mStale.hidden = false; }
+      else { mStale.textContent = ''; mStale.hidden = true; }
+    }
   }
 
-  /* ------------------------- 手机端：点一行原地展开详情 ------------------------- */
+  /* ------------------------- 手机端：方案 I 极简大排版 / 顶部分页 / 独立详情 ------------------------- */
   function isMobileViewport() {
     return !!(window.matchMedia && window.matchMedia('(max-width: 720px)').matches);
   }
 
-  function syncExpandedCards() {
-    var cards = document.querySelectorAll('#cards .card');
-    for (var i = 0; i < cards.length; i += 1) {
-      var c = cards[i];
-      var open = expandedProject === c.getAttribute('data-project');
-      c.setAttribute('data-expanded', open ? 'true' : 'false');
-      c.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (open) c.classList.add('is-open');
-      else c.classList.remove('is-open');
+  function cstDateLabel() {
+    var p = cstParts();
+    return p.m + ' 月 ' + p.d + ' 日 · 周' + ['日', '一', '二', '三', '四', '五', '六'][p.wd];
+  }
+
+  function mobileChevronSvg() {
+    return '<svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="m5 3 4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+
+  function mobileLockSvg() {
+    return '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M8 11V8a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="1.8"/></svg>';
+  }
+
+  function mobileItemHtml(p, data) {
+    var m = buildCardModel(p, data);
+    var unit = m.unit && m.mainValue !== '—' ? '<span>' + esc(m.unit) + '</span>' : '';
+    var meta;
+    if (m.data) {
+      if (m.shortStats.length) meta = m.shortStats.join(' · ');
+      else {
+        var alt = (m.headline && m.headline !== m.pillText) ? m.headline : (m.message && m.message !== m.pillText ? m.message : '');
+        meta = alt || '点按查看详情';
+      }
+    } else meta = '加载失败 · 稍后自动重试';
+    return '<button type="button" class="m-item" data-mopen="' + esc(p.id) + '" data-tone="' + esc(m.tone) + '" aria-label="' + esc(m.displayName + '，' + m.pillText + '，' + meta + '，查看详情') + '">' +
+      '<span class="m-item-top">' +
+        '<span class="mark ' + esc(p.markClass) + '">' + esc(p.mark) + '</span>' +
+        '<span class="m-item-info">' +
+          '<b class="m-item-name">' + esc(m.displayName) + '</b>' +
+          '<span class="m-item-status"><i aria-hidden="true"></i>' + esc(m.pillText) + '</span>' +
+        '</span>' +
+        '<span class="m-item-amt"><b>' + esc(m.mainValue) + '</b>' + unit + '</span>' +
+      '</span>' +
+      '<span class="m-item-meta">' +
+        '<span class="m-item-sum">' + esc(meta) + '</span>' +
+        '<span class="m-item-more">查看详情 ' + mobileChevronSvg() + '</span>' +
+      '</span>' +
+    '</button>';
+  }
+
+  function mobileDetailHtml(p, data) {
+    var m = buildCardModel(p, data);
+    var unit = m.unit && m.mainValue !== '—' ? '<span>' + esc(m.unit) + '</span>' : '';
+    var rows = '';
+    if (m.data) {
+      m.tiles.forEach(function (mt) {
+        var val = formatMetricValue(mt.value);
+        if (!val || val === '—' || !mt.label || mt.label === '—') return;
+        rows += '<div class="md-row"><span>' + esc(mt.label) + '</span><b>' + esc(val) + '</b></div>';
+      });
+    }
+    var runText = m.lastRun
+      ? fmtShortTime(m.lastRun.at) + ' · ' + fmtTrigger(m.lastRun.trigger) + (m.lastRun.ok === false ? ' · ' + (m.lastRun.label || '失败') : '')
+      : '暂无运行记录';
+    rows += '<div class="md-row md-row-run"><span>最近运行</span><b class="md-run-val">' + esc(runText) + '</b></div>';
+    var note = m.note || m.headline || '';
+    var chips = m.chips.length ? '<div class="md-chips">' + chipsHtml(m.chips) + '</div>' : '';
+    var primaryCls = 'btn-primary md-primary';
+    return '<button type="button" class="m-back" data-mback="checkin"><span aria-hidden="true">‹</span> 返回签到</button>' +
+      '<div class="md-hero" data-project="' + esc(p.id) + '">' +
+        '<div class="md-hero-row">' +
+          '<span class="mark ' + esc(p.markClass) + '">' + esc(p.mark) + '</span>' +
+          '<div class="md-hero-name"><h2>' + esc(m.displayName) + '</h2><p>' + esc(m.sub) + '</p></div>' +
+        '</div>' +
+        '<div class="md-big' + (m.mainValue === '—' ? ' is-empty' : '') + '"><b>' + esc(m.mainValue) + '</b>' + unit + '</div>' +
+        (note ? '<p class="md-note" data-tone="' + esc(m.tone) + '">' + esc(note) + '</p>' : '') +
+      '</div>' +
+      '<div class="md-rows">' + rows + '</div>' +
+      chips +
+      '<div class="md-actions">' +
+        '<button type="button" class="' + primaryCls + '" data-relogin="' + esc(p.id) + '">' + svgRefresh() + '重新登录（云端扫码）</button>' +
+        '<a class="btn-ghost md-secondary" href="' + esc(m.repo) + '" target="_blank" rel="noopener noreferrer">' + svgExternal() + '查看运行日志</a>' +
+      '</div>' +
+      '<div class="md-tip">' + mobileLockSvg() + '<span>重新登录会在云端更新凭据，无需电脑 · 不影响其他签到</span></div>';
+  }
+
+  function renderMobileCheckin(dataById) {
+    var list = document.getElementById('m-checkin-list');
+    if (!list) return;
+    var total = PROJECTS.length, loaded = 0, done = 0, newest = 0, anyOk = false;
+    var html = '';
+    PROJECTS.forEach(function (p) {
+      var data = dataById[p.id] || null;
+      var m = buildCardModel(p, data);
+      if (data) loaded += 1;
+      if (data && isDoneState(m.state)) done += 1;
+      if (data && data.updatedAt) {
+        anyOk = true;
+        var tt = Date.parse(data.updatedAt);
+        if (!isNaN(tt) && tt > newest) newest = tt;
+      }
+      html += mobileItemHtml(p, data);
+    });
+    list.innerHTML = html;
+    var updatedText = newest ? fmtClockShort(new Date(newest).toISOString()) : '—';
+    setText('m-checkin-date', cstDateLabel() + ' · 更新于 ' + updatedText);
+    var doneEl = document.getElementById('m-checkin-done');
+    if (doneEl) {
+      doneEl.textContent = loaded ? (done + ' / ' + total + ' 已完成') : '读取失败';
+      doneEl.setAttribute('data-tone', !loaded ? 'red' : (done === total ? 'green' : (done > 0 ? 'amber' : 'blue')));
+    }
+    if (mobileView === 'detail') renderMobileDetail();
+  }
+
+  function renderMobileDetail() {
+    var root = document.getElementById('m-detail-root');
+    if (!root) return;
+    var p = detailProject ? projectById(detailProject) : null;
+    if (!p) {
+      root.innerHTML = '<button type="button" class="m-back" data-mback="checkin"><span aria-hidden="true">‹</span> 返回签到</button>' +
+        '<div class="md-hero"><div class="md-hero-row"><div class="md-hero-name"><h2>服务不存在</h2><p>请返回签到页重新选择</p></div></div></div>';
+      return;
+    }
+    root.innerHTML = mobileDetailHtml(p, latestById[p.id] || null);
+  }
+
+  function syncMobilePages() {
+    var app = document.getElementById('m-app');
+    if (!app) return;
+    var activeTab = mobileView === 'detail' ? 'checkin' : mobileView;
+    var pages = app.querySelectorAll('.m-page');
+    for (var i = 0; i < pages.length; i += 1) {
+      var on = pages[i].getAttribute('data-mpage') === mobileView;
+      pages[i].classList.toggle('active', on);
+      pages[i].hidden = !on;
+    }
+    var tabs = app.querySelectorAll('.m-tab');
+    for (var j = 0; j < tabs.length; j += 1) {
+      var isOn = tabs[j].getAttribute('data-mtab') === activeTab;
+      tabs[j].classList.toggle('active', isOn);
+      tabs[j].setAttribute('aria-selected', isOn ? 'true' : 'false');
+      tabs[j].tabIndex = isOn ? 0 : -1;
     }
   }
 
-  function toggleExpand(id) {
-    if (!isMobileViewport() || !projectById(id)) return;
-    expandedProject = expandedProject === id ? null : id;
-    syncExpandedCards();
-    if (expandedProject === id) {
-      var sel = '#cards .card[data-project="' + id + '"]';
-      var card = document.querySelector(sel);
-      if (card) {
-        window.setTimeout(function () {
-          if (card && expandedProject === id && isMobileViewport()) {
-            card.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
-          }
-        }, 160);
-      }
+  function setMobilePage(view, projectId) {
+    if (view === 'detail') {
+      if (!projectId || !projectById(projectId)) view = 'checkin';
+      detailProject = view === 'detail' ? projectId : null;
+    } else {
+      detailProject = null;
     }
+    mobileView = view;
+    syncMobilePages();
+    if (view === 'detail') renderMobileDetail();
+    try { window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' }); }
+    catch (e) { window.scrollTo(0, 0); }
   }
+
   function loadOne(project) {
     var url = './status/' + project.id + '.json?t=' + Date.now();
     return fetch(url, { cache: 'no-store' }).then(function (res) {
@@ -959,22 +1059,35 @@
   }
 
   document.addEventListener('click', function (ev) {
-    var btn = ev.target.closest ? ev.target.closest('[data-relogin]') : null;
+    var closest = ev.target && ev.target.closest ? function (sel) { return ev.target.closest(sel); } : function () { return null; };
+    var btn = closest('[data-relogin]');
     if (btn) { ev.preventDefault(); openRelogin(btn.getAttribute('data-relogin')); return; }
     if (!isMobileViewport()) return;
-    // 方案 F：手机端点一行空白处原地展开 / 收起；展开面板里的按钮和链接保持各自功能
-    if (ev.target.closest && ev.target.closest('.m-exp')) return;
-    var card = ev.target.closest ? ev.target.closest('#cards .card') : null;
-    if (card) toggleExpand(card.getAttribute('data-project'));
+    var tabBtn = closest('[data-mtab]');
+    if (tabBtn) { setMobilePage(tabBtn.getAttribute('data-mtab')); return; }
+    var openBtn = closest('[data-mopen]');
+    if (openBtn) { setMobilePage('detail', openBtn.getAttribute('data-mopen')); return; }
+    var backBtn = closest('[data-mback]');
+    if (backBtn) { setMobilePage(backBtn.getAttribute('data-mback') || 'checkin'); return; }
   });
   document.addEventListener('keydown', function (ev) {
     if (ev.key === 'Escape') {
       if (reloginState.project) closeRelogin();
       return;
     }
-    if ((ev.key === 'Enter' || ev.key === ' ') && isMobileViewport() && ev.target && ev.target.closest) {
-      var card = ev.target.closest('#cards .card');
-      if (card && ev.target === card) { ev.preventDefault(); toggleExpand(card.getAttribute('data-project')); }
+    // 页签左右方向键切换（仅手机端）
+    if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && isMobileViewport() && ev.target && ev.target.closest) {
+      var tab = ev.target.closest('.m-tab');
+      if (!tab) return;
+      var order = ['checkin', 'weather', 'run'];
+      var active = mobileView === 'detail' ? 'checkin' : mobileView;
+      var idx = order.indexOf(active);
+      if (idx < 0) return;
+      var next = order[(idx + (ev.key === 'ArrowRight' ? 1 : order.length - 1)) % order.length];
+      ev.preventDefault();
+      setMobilePage(next);
+      var nextBtn = document.querySelector('.m-tab[data-mtab="' + next + '"]');
+      if (nextBtn) nextBtn.focus();
     }
   });
   // 从 GitHub 页面切回本页时立刻查一次（手机上切标签/切 App 回来都会触发），不用等自动轮询
@@ -1036,16 +1149,33 @@
     var t = roundTemp(cur.temperature_2m);
     var hi = roundTemp(daily.temperature_2m_max && daily.temperature_2m_max[0]);
     var lo = roundTemp(daily.temperature_2m_min && daily.temperature_2m_min[0]);
+    var feels = roundTemp(cur.apparent_temperature);
+    var tempText = t == null ? '—' : t + '°C';
+    var feelsText = feels == null ? '—' : feels + '°C';
+    var rangeText = hi == null && lo == null ? '—' : (hi == null ? '—' : hi + '°C') + ' / ' + (lo == null ? '—' : lo + '°C');
+    var rain = daily.precipitation_probability_max && daily.precipitation_probability_max[0];
+    var rainText = rain == null ? '—' : Math.round(Number(rain)) + '%';
+    var humidText = (cur.relative_humidity_2m == null ? '—' : Math.round(Number(cur.relative_humidity_2m)) + '%') + ' / ' + (cur.wind_speed_10m == null ? '—' : Math.round(Number(cur.wind_speed_10m)) + ' km/h');
+    var updatedIso = new Date().toISOString();
     setWeatherText('weather-city', weatherCity.name);
     setWeatherText('weather-icon', info.icon);
-    setWeatherText('weather-temp', (t == null ? '—' : t + '°C'));
-    setWeatherText('weather-desc', info.text + ' · 体感 ' + (roundTemp(cur.apparent_temperature) == null ? '—' : roundTemp(cur.apparent_temperature) + '°C'));
-    setWeatherText('weather-desc-mobile', info.text);
-    setWeatherText('weather-range', hi == null && lo == null ? '—' : (hi == null ? '—' : hi + '°C') + ' / ' + (lo == null ? '—' : lo + '°C'));
-    var rain = daily.precipitation_probability_max && daily.precipitation_probability_max[0];
-    setWeatherText('weather-rain', rain == null ? '—' : Math.round(Number(rain)) + '%');
-    setWeatherText('weather-feels', roundTemp(cur.apparent_temperature) == null ? '—' : roundTemp(cur.apparent_temperature) + '°C');
-    setWeatherText('weather-humid', (cur.relative_humidity_2m == null ? '—' : Math.round(Number(cur.relative_humidity_2m)) + '%') + ' / ' + (cur.wind_speed_10m == null ? '—' : Math.round(Number(cur.wind_speed_10m)) + ' km/h'));
+    setWeatherText('weather-temp', tempText);
+    setWeatherText('weather-desc', info.text + ' · 体感 ' + feelsText);
+    setWeatherText('weather-range', rangeText);
+    setWeatherText('weather-rain', rainText);
+    setWeatherText('weather-feels', feelsText);
+    setWeatherText('weather-humid', humidText);
+    setWeatherText('mw-city', weatherCity.name);
+    setWeatherText('mw-icon', info.icon);
+    var mwTemp = document.getElementById('mw-temp');
+    if (mwTemp) mwTemp.innerHTML = t == null ? '—' : '<b>' + t + '</b><span>°C</span>';
+    setWeatherText('mw-weather-text', info.text);
+    setWeatherText('mw-feels-line', '体感 ' + feelsText);
+    setWeatherText('mw-range', rangeText);
+    setWeatherText('mw-rain', rainText);
+    setWeatherText('mw-feels', feelsText);
+    setWeatherText('mw-humid', humidText);
+    var dateLabel = '';
     if (daily.time && daily.time[0]) {
       var d = new Date(daily.time[0] + 'T12:00:00+08:00');
       if (!isNaN(d.getTime())) {
@@ -1053,15 +1183,34 @@
         var dd = daily.time[0].slice(8, 10) - 0;
         var wd = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()];
         setWeatherText('weather-date', mm + '月' + dd + '日 ' + wd);
+        dateLabel = mm + ' 月 ' + dd + ' 日 · ' + wd;
       }
     }
-    setWeatherText('weather-updated', '数据来源 Open-Meteo · 更新于 ' + fmtTime(new Date().toISOString(), false));
+    if (!dateLabel) dateLabel = cstDateLabel();
+    setWeatherText('weather-updated', '数据来源 Open-Meteo · 更新于 ' + fmtTime(updatedIso, false));
+    setWeatherText('mw-date', dateLabel + ' · 更新于 ' + fmtClockShort(updatedIso));
+    setWeatherText('mw-updated', '数据来源 Open-Meteo · 更新于 ' + fmtTime(updatedIso, false));
+  }
+
+  function resetWeatherLoading() {
+    setWeatherText('weather-desc', '正在获取今日天气…');
+    setWeatherText('mw-city', weatherCity.name);
+    setWeatherText('mw-weather-text', '正在获取今日天气…');
+    setWeatherText('mw-feels-line', '');
+    setWeatherText('mw-temp', '—');
+    setWeatherText('mw-icon', '⛅');
+    setWeatherText('mw-range', '—');
+    setWeatherText('mw-rain', '—');
+    setWeatherText('mw-feels', '—');
+    setWeatherText('mw-humid', '—');
+    setWeatherText('mw-date', cstDateLabel() + ' · 更新中…');
+    setWeatherText('mw-updated', '数据来源 Open-Meteo');
   }
 
   function loadWeather() {
     var card = document.getElementById('weather-card');
     if (!card) return;
-    setWeatherText('weather-desc-mobile', '');
+    resetWeatherLoading();
     var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(weatherCity.latitude) +
       '&longitude=' + encodeURIComponent(weatherCity.longitude) +
       '&timezone=Asia%2FShanghai&forecast_days=1' +
@@ -1074,11 +1223,14 @@
       })
       .then(function (json) {
         setWeatherText('weather-city', weatherCity.name);
+        setWeatherText('mw-city', weatherCity.name);
         renderWeather(json);
       })
       .catch(function () {
         setWeatherText('weather-desc', '天气加载失败，稍后自动重试');
-        setWeatherText('weather-desc-mobile', '加载失败');
+        setWeatherText('mw-weather-text', '天气加载失败，稍后自动重试');
+        setWeatherText('mw-feels-line', '');
+        setWeatherText('mw-date', cstDateLabel() + ' · 加载失败');
       });
   }
 
@@ -1100,34 +1252,40 @@
   }
 
   function initWeather() {
-    var btn = document.getElementById('weather-city-btn');
-    if (btn) {
+    var btns = [document.getElementById('weather-city-btn'), document.getElementById('mw-city-btn')].filter(function (b) { return !!b; });
+    function setCityBtnsDisabled(disabled) {
+      btns.forEach(function (b) { b.disabled = disabled; });
+    }
+    btns.forEach(function (btn) {
       btn.addEventListener('click', function () {
         var input = window.prompt('输入城市名（例如：南宁、北京、上海）', weatherCity.name);
         if (!input) return;
         var name = input.trim();
         if (!name) return;
-        btn.disabled = true;
+        setCityBtnsDisabled(true);
         geocodeCity(name)
           .then(function (r) {
             if (!r) { window.alert('没有找到城市「' + name + '」，换个写法试试（例如加“市”）。'); return; }
             weatherCity = { name: r.name || name, latitude: Number(r.latitude), longitude: Number(r.longitude) };
             try { window.localStorage.setItem(WEATHER_CITY_KEY, JSON.stringify(weatherCity)); } catch (e) {}
             setWeatherText('weather-city', weatherCity.name);
+            setWeatherText('mw-city', weatherCity.name);
             setWeatherText('weather-desc', '正在获取今日天气…');
             loadWeather();
           })
           .catch(function () { window.alert('城市搜索失败，请检查网络后重试。'); })
-          .finally(function () { btn.disabled = false; });
+          .finally(function () { setCityBtnsDisabled(false); });
       });
-    }
+    });
     setWeatherText('weather-city', weatherCity.name);
+    setWeatherText('mw-city', weatherCity.name);
     loadWeather();
     setInterval(loadWeather, 10 * 60 * 1000);
   }
 
   initMotion();
   renderHeroDate();
+  syncMobilePages();
   refresh();
   setInterval(renderHeroDate, 60000);
   try {

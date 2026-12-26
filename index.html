@@ -6,9 +6,9 @@
   <title>每日自动签到 · 运行看板</title>
   <meta name="description" content="TRAE、豆包与 WorkBuddy 每日自动签到任务运行看板：今日签到结果、奖励额度、连续签到天数、天气与最近运行时间，每次运行后自动更新。" />
   <meta name="theme-color" content="#0b0f19" />
-  <meta name="version" content="v3.1" />
+  <meta name="version" content="v3.2" />
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
-  <link rel="stylesheet" href="./assets/style.css?v=3.1" />
+  <link rel="stylesheet" href="./assets/style.css?v=3.2" />
 </head>
 <body id="top">
   <div class="bg-glow bg-glow-a" aria-hidden="true"></div>
@@ -81,7 +81,6 @@
           <div class="weather-place">
             <div class="weather-city-row">
               <span class="weather-city" id="weather-city">贵港</span>
-              <span class="weather-desc-mobile" id="weather-desc-mobile">…</span>
               <button type="button" class="weather-city-btn" id="weather-city-btn" title="切换天气城市">切换城市</button>
               <span class="weather-desc" id="weather-desc">正在获取今日天气…</span>
             </div>
@@ -108,19 +107,85 @@
     </section>
 
     <section class="cards-section" id="status">
-      <div class="mobile-section-head">
-        <span>签到服务</span>
-        <em>更新于 <span id="mobile-updated">—</span> · 点按展开</em>
-      </div>
       <p class="stale-warn" id="stale-warn" style="display:none" role="status"></p>
       <div class="cards" id="cards" aria-live="polite">
         <div class="card-motion skeleton-card"><div class="sk sk-head"></div><div class="sk sk-big"></div><div class="sk sk-line"></div><div class="sk sk-row"></div></div>
         <div class="card-motion skeleton-card"><div class="sk sk-head"></div><div class="sk sk-big"></div><div class="sk sk-line"></div><div class="sk sk-row"></div></div>
         <div class="card-motion skeleton-card"><div class="sk sk-head"></div><div class="sk sk-big"></div><div class="sk sk-line"></div><div class="sk sk-row"></div></div>
       </div>
-      <div class="mobile-auto" id="mobile-auto" aria-label="自动运行时间">
-        <div class="ma-head"><b>自动运行</b><span>下次 <b id="ma-next-time">—</b> · <em id="ma-eta">正在计算…</em></span></div>
-        <div class="ma-steps" id="ma-steps" aria-live="polite"></div>
+    </section>
+
+
+    <section class="m-app" id="m-app" aria-label="手机端页面">
+      <div class="m-tabs" role="tablist" aria-label="看板页面">
+        <button type="button" class="m-tab active" role="tab" id="m-tab-checkin" aria-selected="true" aria-controls="m-page-checkin" data-mtab="checkin">签到</button>
+        <button type="button" class="m-tab" role="tab" id="m-tab-weather" aria-selected="false" aria-controls="m-page-weather" data-mtab="weather">天气</button>
+        <button type="button" class="m-tab" role="tab" id="m-tab-run" aria-selected="false" aria-controls="m-page-run" data-mtab="run">运行</button>
+      </div>
+      <div class="m-pages">
+        <section class="m-page active" id="m-page-checkin" role="tabpanel" aria-labelledby="m-tab-checkin" data-mpage="checkin">
+          <div class="m-head">
+            <div>
+              <h2 class="m-title">今日签到</h2>
+              <p class="m-date" id="m-checkin-date">12 月 27 日 · 周日 · 更新于 —</p>
+            </div>
+            <span class="m-done" id="m-checkin-done">— / 3 已完成</span>
+          </div>
+          <p class="m-stale" id="m-stale" hidden role="status"></p>
+          <div class="m-list" id="m-checkin-list" aria-live="polite">
+            <div class="m-skel"><span class="sk m-sk-mark"></span><span class="sk m-sk-name"></span><span class="sk m-sk-amt"></span></div>
+            <div class="m-skel"><span class="sk m-sk-mark"></span><span class="sk m-sk-name"></span><span class="sk m-sk-amt"></span></div>
+            <div class="m-skel"><span class="sk m-sk-mark"></span><span class="sk m-sk-name"></span><span class="sk m-sk-amt"></span></div>
+          </div>
+          <div class="m-next"><span>下次自动运行</span><b id="m-next-line">正在计算…</b></div>
+        </section>
+
+        <section class="m-page" id="m-page-detail" role="tabpanel" aria-labelledby="m-tab-checkin" data-mpage="detail" aria-live="polite">
+          <div id="m-detail-root"></div>
+        </section>
+
+        <section class="m-page" id="m-page-weather" role="tabpanel" aria-labelledby="m-tab-weather" data-mpage="weather">
+          <div class="mw-head">
+            <div class="mw-city-row">
+              <span class="mw-city" id="mw-city">贵港</span>
+              <button type="button" class="mw-switch" id="mw-city-btn">切换城市 ›</button>
+            </div>
+            <div class="mw-date" id="mw-date">12 月 27 日 · 周日 · 更新于 —</div>
+          </div>
+          <div class="mw-weather-row">
+            <div class="mw-temp" id="mw-temp">—</div>
+            <div class="mw-icon" id="mw-icon" aria-hidden="true">⛅</div>
+          </div>
+          <div class="mw-desc"><span id="mw-weather-text">正在获取今日天气…</span><small id="mw-feels-line"></small></div>
+          <div class="mw-grid">
+            <div class="mw-cell"><span>最高 / 最低</span><b id="mw-range">—</b></div>
+            <div class="mw-cell"><span>降水概率</span><b id="mw-rain">—</b></div>
+            <div class="mw-cell"><span>体感温度</span><b id="mw-feels">—</b></div>
+            <div class="mw-cell"><span>湿度 / 风速</span><b id="mw-humid">—</b></div>
+          </div>
+          <div class="mw-source" id="mw-updated">数据来源 Open-Meteo</div>
+        </section>
+
+        <section class="m-page" id="m-page-run" role="tabpanel" aria-labelledby="m-tab-run" data-mpage="run">
+          <div class="m-head">
+            <div>
+              <h2 class="m-title">自动运行</h2>
+              <p class="m-date">GitHub Actions 定时触发 · 北京时间</p>
+            </div>
+            <span class="m-live-chip"><i></i>已启用</span>
+          </div>
+          <div class="mr-hero">
+            <div class="mr-label">下次自动签到</div>
+            <div class="mr-time" id="mr-next-time">—</div>
+            <div class="mr-eta" id="mr-next-eta">正在计算…</div>
+          </div>
+          <div class="mr-list" id="mr-list" aria-live="polite">
+            <div class="mr-skel"><span class="sk"></span></div>
+            <div class="mr-skel"><span class="sk"></span></div>
+            <div class="mr-skel"><span class="sk"></span></div>
+          </div>
+          <div class="mr-source">数据来源 GitHub Actions 定时计划 · 每 60 秒刷新</div>
+        </section>
       </div>
     </section>
 
@@ -139,6 +204,6 @@
   </main>
 
   <noscript><p class="noscript-note">需要启用 JavaScript 才能加载签到状态。</p></noscript>
-  <script src="./assets/app.js?v=3.1"></script>
+  <script src="./assets/app.js?v=3.2"></script>
 </body>
 </html>
