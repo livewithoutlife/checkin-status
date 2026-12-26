@@ -4,42 +4,42 @@
   "name": "豆包每日签到",
   "tagline": "豆包「天天领额度」· GitHub Actions 定时",
   "repo": "https://github.com/livewithoutlife/doubao-daily-checkin",
-  "updatedAt": "2026-12-26T06:21:53.828Z",
+  "updatedAt": "2026-12-26T16:17:21.420Z",
   "tz": "Asia/Shanghai",
   "today": {
-    "date": "2026-12-26",
-    "state": "no_task",
+    "date": "2026-12-27",
+    "state": "already",
     "ok": true,
-    "headline": "该账号没有签到任务",
-    "message": "豆包账号下没有「天天领额度」每日签到活动（例如企业/飞书账号），无需处理。"
+    "headline": "今日已签到",
+    "message": "今日奖励 +200 额度，已连续签到 1 天，累计额度 1100。"
   },
   "metrics": [
     {
       "label": "今日奖励额度",
-      "value": "—",
-      "sub": "待领取",
+      "value": "+200",
+      "sub": "已领取",
       "tone": "warm"
     },
     {
       "label": "连续签到",
-      "value": "—",
+      "value": "1 天",
       "sub": "天天领额度",
       "tone": "green"
     },
     {
       "label": "累计额度",
-      "value": "—",
+      "value": "1100",
       "sub": "当前总额度",
       "tone": "cool"
     }
   ],
   "lastRun": {
-    "at": "2026-12-26T06:21:52.402Z",
+    "at": "2026-12-26T16:17:18.934Z",
     "ok": true,
-    "trigger": "actions:schedule",
-    "label": "今日已处理，跳过"
+    "trigger": "actions:workflow_dispatch",
+    "label": "今日已签到"
   },
-  "streakOkDays": 7,
+  "streakOkDays": 8,
   "auth": {
     "ok": true,
     "expiredAt": null
