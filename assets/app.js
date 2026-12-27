@@ -1,4 +1,4 @@
-/* 每日自动签到 · 运行看板 v3.2 —— 纯静态前端：读取 status/*.json 并渲染（桌面 Bento + 手机方案 I 极简大排版 / 顶部分页 / 独立详情） */
+/* 每日自动签到 · 运行看板 v3.3 —— 纯静态前端：读取 status/*.json 并渲染（桌面 Bento + 手机方案 I 极简大排版 / 顶部分页 / 独立详情 / 标题随机标语） */
 (function () {
   'use strict';
 
@@ -110,6 +110,157 @@
   function cstParts(ms) {
     var d = new Date((ms == null ? Date.now() : ms) + 8 * 3600 * 1000);
     return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), h: d.getUTCHours(), min: d.getUTCMinutes(), wd: d.getUTCDay() };
+  }
+
+  /* ------------------------- 标题随机标语 ------------------------- */
+  var SLOGAN_DAY = [
+    ['今日祈愿，', '已结算'],
+    ['今天，', '如你所愿吗？'],
+    ['今日份阳光，', '已到账'],
+    ['要不要', '许个愿？'],
+    ['你好！', '世界！'],
+    ['已捕捉一只', '认真的人类！'],
+    ['愿望已受理，', '请保持期待']
+  ];
+  var SLOGAN_NIGHT = [
+    ['星星', '还没下班'],
+    ['今日份晚霞，', '已签收'],
+    ['明日好运，', '正在预载'],
+    ['给认真的', '今天盖章']
+  ];
+  var sloganState = { period: '', index: -1, text: '', swapTimer: 0, spinTimer: 0, enterTimer: 0 };
+
+  // 白天（05:00–17:59）与晚上（18:00–04:59）使用两组标语，按北京时间切换
+  function sloganPeriod(ms) {
+    var h = cstParts(ms).h;
+    return h >= 5 && h < 18 ? 'day' : 'night';
+  }
+
+  function sloganPool(period) {
+    return period === 'night' ? SLOGAN_NIGHT : SLOGAN_DAY;
+  }
+
+  function sloganTargets() {
+    var list = [];
+    var heroText = document.getElementById('hero-slogan-text');
+    var heroTitle = document.getElementById('hero-title');
+    if (heroText && heroTitle) {
+      list.push({ title: heroTitle, text: heroText, btn: document.getElementById('hero-slogan-btn') });
+    }
+    var mText = document.getElementById('m-slogan-text');
+    var mTitle = document.getElementById('m-checkin-title');
+    if (mText && mTitle) {
+      list.push({ title: mTitle, text: mText, btn: document.getElementById('m-slogan-btn') });
+    }
+    return list;
+  }
+
+  function pickSloganIndex(pool, avoid) {
+    var idx = Math.floor(Math.random() * pool.length);
+    if (pool.length > 1 && idx === avoid) {
+      idx = (idx + 1 + Math.floor(Math.random() * (pool.length - 1))) % pool.length;
+    }
+    return idx;
+  }
+
+  function sloganText(entry) {
+    return entry.join('');
+  }
+
+  function applySlogan(entry) {
+    var text = sloganText(entry);
+    var html = '';
+    for (var i = 0; i < entry.length; i += 1) {
+      html += '<span class="slogan-chunk">' + esc(entry[i]) + '</span>';
+    }
+    var targets = sloganTargets();
+    for (var j = 0; j < targets.length; j += 1) {
+      targets[j].text.innerHTML = html;
+      targets[j].title.classList.toggle('is-long', text.length > 8);
+    }
+  }
+
+  function animateSloganIn() {
+    if (sloganState.enterTimer) { clearTimeout(sloganState.enterTimer); sloganState.enterTimer = 0; }
+    var targets = sloganTargets();
+    for (var i = 0; i < targets.length; i += 1) {
+      var t = targets[i];
+      t.text.classList.remove('is-leaving');
+      t.text.classList.remove('is-entering');
+      void t.text.offsetWidth;
+      t.text.classList.add('is-entering');
+    }
+    sloganState.enterTimer = window.setTimeout(function () {
+      sloganState.enterTimer = 0;
+      var list = sloganTargets();
+      for (var j = 0; j < list.length; j += 1) list[j].text.classList.remove('is-entering');
+    }, 440);
+  }
+
+  function spinSloganButtons() {
+    var targets = sloganTargets();
+    for (var i = 0; i < targets.length; i += 1) {
+      var btn = targets[i].btn;
+      if (!btn) continue;
+      btn.classList.remove('is-spinning');
+      void btn.offsetWidth;
+      btn.classList.add('is-spinning');
+    }
+    if (sloganState.spinTimer) clearTimeout(sloganState.spinTimer);
+    sloganState.spinTimer = window.setTimeout(function () {
+      sloganState.spinTimer = 0;
+      var list = sloganTargets();
+      for (var j = 0; j < list.length; j += 1) if (list[j].btn) list[j].btn.classList.remove('is-spinning');
+    }, 560);
+  }
+
+  function switchSlogan(manual) {
+    var period = sloganPeriod();
+    if (period !== sloganState.period) {
+      sloganState.period = period;
+      sloganState.index = -1;
+    }
+    var pool = sloganPool(period);
+    var idx = pickSloganIndex(pool, sloganState.index);
+    var nextEntry = pool[idx];
+    var nextText = sloganText(nextEntry);
+    var targets = sloganTargets();
+    if (sloganState.swapTimer) { clearTimeout(sloganState.swapTimer); sloganState.swapTimer = 0; }
+    for (var i = 0; i < targets.length; i += 1) {
+      targets[i].text.classList.remove('is-entering');
+      targets[i].text.classList.remove('is-leaving');
+    }
+    if (manual) spinSloganButtons();
+    var commit = function () {
+      sloganState.index = idx;
+      sloganState.text = nextText;
+      applySlogan(nextEntry);
+      animateSloganIn();
+    };
+    if (reduceMotion || !sloganState.text) { commit(); return; }
+    for (var j = 0; j < targets.length; j += 1) {
+      void targets[j].text.offsetWidth;
+      targets[j].text.classList.add('is-leaving');
+    }
+    sloganState.swapTimer = window.setTimeout(function () {
+      sloganState.swapTimer = 0;
+      commit();
+    }, manual ? 145 : 150);
+  }
+
+  function syncSloganPeriod() {
+    if (!sloganState.period) return;
+    if (sloganPeriod() !== sloganState.period) switchSlogan(false);
+  }
+
+  function initSlogans() {
+    var btns = [document.getElementById('hero-slogan-btn'), document.getElementById('m-slogan-btn')];
+    for (var i = 0; i < btns.length; i += 1) {
+      if (!btns[i]) continue;
+      btns[i].addEventListener('click', function () { switchSlogan(true); });
+    }
+    switchSlogan(false);
+    window.addEventListener('pageshow', function (ev) { if (ev.persisted) switchSlogan(false); });
   }
 
   function fmtShortTime(iso) {
@@ -450,15 +601,6 @@
     });
 
     var allComplete = loaded === total && done === total;
-    var headline;
-    if (!loaded) headline = '暂时无法<span>读取签到状态</span>。';
-    else if (allComplete) headline = '今天，<span>全部签好了</span>。';
-    else if (attention > 0) headline = '有一项，<span>需要你看一眼</span>。';
-    else if (pending > 0) headline = '今天的签到，<span>正在路上</span>。';
-    else headline = '今天的状态，<span>正在同步</span>。';
-    var titleEl = document.getElementById('hero-title');
-    if (titleEl) titleEl.innerHTML = headline;
-
     var liveTone = allComplete ? 'green' : (attention > 0 || !loaded ? 'red' : (pending > 0 ? 'blue' : 'gray'));
     var liveText = allComplete ? 'ALL GOOD' : (attention > 0 || !loaded ? 'NEEDS ATTENTION' : (pending > 0 ? 'IN PROGRESS' : 'SYNCING'));
     var liveEl = document.getElementById('summary-live');
@@ -721,6 +863,7 @@
       var map = {};
       PROJECTS.forEach(function (p, i) { map[p.id] = list[i]; });
       render(map);
+      syncSloganPeriod();
       var el = document.getElementById('fetched-at');
       if (el) el.textContent = fmtTime(new Date().toISOString(), true);
     });
@@ -1284,6 +1427,7 @@
   }
 
   initMotion();
+  initSlogans();
   renderHeroDate();
   syncMobilePages();
   refresh();

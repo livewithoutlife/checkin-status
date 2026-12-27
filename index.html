@@ -6,9 +6,9 @@
   <title>每日自动签到 · 运行看板</title>
   <meta name="description" content="TRAE、豆包与 WorkBuddy 每日自动签到任务运行看板：今日签到结果、奖励额度、连续签到天数、天气与最近运行时间，每次运行后自动更新。" />
   <meta name="theme-color" content="#0b0f19" />
-  <meta name="version" content="v3.2" />
+  <meta name="version" content="v3.3" />
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
-  <link rel="stylesheet" href="./assets/style.css?v=3.2" />
+  <link rel="stylesheet" href="./assets/style.css?v=3.3" />
 </head>
 <body id="top">
   <div class="bg-glow bg-glow-a" aria-hidden="true"></div>
@@ -42,7 +42,12 @@
           <span class="eyebrow-en" id="hero-date-en">DAILY CHECK-IN</span>
           <span class="eyebrow-mobile-tag">DAILY CHECK-IN</span>
         </div>
-        <h1 class="hero-title" id="hero-title">今天，一切<span>按计划完成</span>。</h1>
+        <div class="slogan-row">
+          <h1 class="hero-title" id="hero-title"><span class="slogan-text" id="hero-slogan-text"><span class="slogan-chunk">今天，</span><span class="slogan-chunk">如你所愿吗？</span></span></h1>
+          <button type="button" class="slogan-btn" id="hero-slogan-btn" aria-label="随机换一句" title="换一句">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="m4 4 5 5"/></svg>
+          </button>
+        </div>
         <div class="hero-meta" id="hero-meta"><b>—</b><i></i><span>正在读取签到状态…</span></div>
       </div>
       <div class="hero-right" id="hero-right">正在读取签到状态…</div>
@@ -125,8 +130,13 @@
       <div class="m-pages">
         <section class="m-page active" id="m-page-checkin" role="tabpanel" aria-labelledby="m-tab-checkin" data-mpage="checkin">
           <div class="m-head">
-            <div>
-              <h2 class="m-title">今日签到</h2>
+            <div class="m-head-main">
+              <div class="m-slogan-row">
+                <h2 class="m-title" id="m-checkin-title"><span class="slogan-text" id="m-slogan-text"><span class="slogan-chunk">今天，</span><span class="slogan-chunk">如你所愿吗？</span></span></h2>
+                <button type="button" class="slogan-btn" id="m-slogan-btn" aria-label="随机换一句" title="换一句">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="m4 4 5 5"/></svg>
+                </button>
+              </div>
               <p class="m-date" id="m-checkin-date">12 月 27 日 · 周日 · 更新于 —</p>
             </div>
             <span class="m-done" id="m-checkin-done">— / 3 已完成</span>
@@ -204,6 +214,6 @@
   </main>
 
   <noscript><p class="noscript-note">需要启用 JavaScript 才能加载签到状态。</p></noscript>
-  <script src="./assets/app.js?v=3.2"></script>
+  <script src="./assets/app.js?v=3.3"></script>
 </body>
 </html>
