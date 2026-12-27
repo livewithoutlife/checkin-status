@@ -1,4 +1,4 @@
-/* 每日自动签到 · 运行看板 v3.3 —— 纯静态前端：读取 status/*.json 并渲染（桌面 Bento + 手机方案 I 极简大排版 / 顶部分页 / 独立详情 / 标题随机标语） */
+/* 每日自动签到 · 运行看板 v3.5 —— 纯静态前端：读取 status/*.json 并渲染（桌面 Bento + 手机方案 I 极简大排版 / 顶部分页 / 独立详情 / 标题随机标语 / 状态请求超时重试与失败保留上次数据） */
 (function () {
   'use strict';
 
@@ -36,6 +36,11 @@
 
   var REFRESH_MS = 60000;
   var STALE_HOURS = 26;
+  var STATUS_FETCH_TIMEOUT_MS = 8000;
+  var STATUS_FETCH_ATTEMPTS = 3;
+  var STATUS_RETRY_DELAY_MS = 600;
+  var WEATHER_FETCH_TIMEOUT_MS = 10000;
+  var WEATHER_FETCH_ATTEMPTS = 2;
 
   function esc(v) {
     return String(v == null ? '' : v)
@@ -557,8 +562,9 @@
     return { nextTime: nextTime, names: names };
   }
 
-  function renderOverview(dataById) {
+  function renderOverview(dataById, syncInfo) {
     var total = PROJECTS.length;
+    var syncFailed = !!(syncInfo && syncInfo.failedIds && syncInfo.failedIds.length);
     var loaded = 0, done = 0, attention = 0, pending = 0;
     var totalReward = 0, hasReward = false;
     var streaks = [];
@@ -601,8 +607,8 @@
     });
 
     var allComplete = loaded === total && done === total;
-    var liveTone = allComplete ? 'green' : (attention > 0 || !loaded ? 'red' : (pending > 0 ? 'blue' : 'gray'));
-    var liveText = allComplete ? 'ALL GOOD' : (attention > 0 || !loaded ? 'NEEDS ATTENTION' : (pending > 0 ? 'IN PROGRESS' : 'SYNCING'));
+    var liveTone = syncFailed ? 'amber' : (allComplete ? 'green' : (attention > 0 || !loaded ? 'red' : (pending > 0 ? 'blue' : 'gray')));
+    var liveText = syncFailed ? 'SYNC RETRY' : (allComplete ? 'ALL GOOD' : (attention > 0 || !loaded ? 'NEEDS ATTENTION' : (pending > 0 ? 'IN PROGRESS' : 'SYNCING')));
     var liveEl = document.getElementById('summary-live');
     if (liveEl) liveEl.className = 'live tone-' + liveTone;
     setText('summary-live-text', liveText);
@@ -610,8 +616,13 @@
     setText('summary-total', total);
     var statusEl = document.getElementById('summary-status');
     if (statusEl) {
-      statusEl.textContent = !loaded ? '读取失败' : (allComplete ? '全部已完成' : (attention > 0 ? '有 ' + attention + ' 项需查看' : (pending > 0 ? '等待今日签到' : '同步中')));
-      statusEl.className = attention > 0 || !loaded ? 'bad' : (pending > 0 ? 'warn' : '');
+      if (syncFailed) {
+        statusEl.textContent = loaded ? '同步重试中 · 显示上次数据' : '读取失败 · 正在重试';
+        statusEl.className = loaded ? 'warn' : 'bad';
+      } else {
+        statusEl.textContent = !loaded ? '读取失败' : (allComplete ? '全部已完成' : (attention > 0 ? '有 ' + attention + ' 项需查看' : (pending > 0 ? '等待今日签到' : '同步中')));
+        statusEl.className = attention > 0 || !loaded ? 'bad' : (pending > 0 ? 'warn' : '');
+      }
     }
     var streakMin = null;
     streaks.forEach(function (n) { if (typeof n === 'number') streakMin = streakMin == null ? n : Math.min(streakMin, n); });
@@ -628,20 +639,43 @@
 
     var hr = document.getElementById('hero-right');
     if (hr) {
-      var cls = attention > 0 || !loaded ? 'bad' : (pending > 0 || !allComplete ? 'warn' : '');
+      var cls = syncFailed ? 'warn' : (attention > 0 || !loaded ? 'bad' : (pending > 0 || !allComplete ? 'warn' : ''));
       hr.className = 'hero-right' + (cls ? ' ' + cls : '');
       hr.innerHTML = '<strong>' + (loaded ? done : '—') + ' / ' + total + '</strong> 项签到已完成<br>下次自动运行 <b>' + esc(nextTime) + '</b>' + (nextNames ? '（' + esc(nextNames) + '）' : '') + ' · 每 60 秒自动刷新';
     }
     var hm = document.getElementById('hero-meta');
     if (hm) {
-      var mTone = attention > 0 || !loaded ? 'red' : (pending > 0 || !allComplete ? 'amber' : 'green');
-      var mLabel = !loaded ? '暂时无法读取' : (attention > 0 ? (done + ' / ' + total + ' 已完成 · ' + attention + ' 项需查看') : (done + ' / ' + total + ' 已完成'));
-      if (allComplete) mLabel = '✓ ' + mLabel;
+      var mTone = syncFailed ? 'amber' : (attention > 0 || !loaded ? 'red' : (pending > 0 || !allComplete ? 'amber' : 'green'));
+      var mLabel = !loaded ? '暂时无法读取' : (syncFailed ? (done + ' / ' + total + ' 已完成 · 同步重试中') : (attention > 0 ? (done + ' / ' + total + ' 已完成 · ' + attention + ' 项需查看') : (done + ' / ' + total + ' 已完成')));
+      if (allComplete && !syncFailed) mLabel = '✓ ' + mLabel;
       hm.innerHTML = '<b class="tone-' + mTone + '">' + esc(mLabel) + '</b><i></i><span>下次 ' + esc(nextTime) + (nextNames ? ' · ' + esc(nextNames) : '') + '</span>';
     }
   }
 
-  function render(dataById) {
+  function buildStatusNotice(anyOk, newest, syncInfo) {
+    var parts = [];
+    if (anyOk && newest > 0 && Date.now() - newest > STALE_HOURS * 3600 * 1000) {
+      var hrs = Math.floor((Date.now() - newest) / 3600000);
+      parts.push('提示：状态数据已 ' + hrs + ' 小时未更新，自动任务可能暂停或状态同步失败，请到仓库 Actions 页面查看。');
+    }
+    if (syncInfo && syncInfo.failedIds && syncInfo.failedIds.length) {
+      var fallbacks = syncInfo.fallbackIds ? syncInfo.fallbackIds.length : 0;
+      if (!anyOk) {
+        parts.push(syncInfo.failedIds.length >= PROJECTS.length
+          ? '状态数据暂时读取失败，正在自动重试；请检查网络或稍后刷新。'
+          : '部分状态数据暂时读取失败，正在自动重试。');
+      } else if (fallbacks && fallbacks === syncInfo.failedIds.length) {
+        parts.push('状态同步暂时失败，已保留上次成功读取的数据，并会在 60 秒后自动重试。');
+      } else if (fallbacks) {
+        parts.push('部分状态暂时读取失败，失败项已保留上次数据，并会在 60 秒后自动重试。');
+      } else {
+        parts.push('部分状态暂时读取失败，正在自动重试。');
+      }
+    }
+    return parts.join(' ');
+  }
+
+  function render(dataById, syncInfo) {
     latestById = dataById || {};
     var root = document.getElementById('cards');
     var html = '';
@@ -667,8 +701,8 @@
       hasRenderedCards = true;
       observeReveals(root);
     }
-    renderOverview(dataById);
-    renderMobileCheckin(dataById);
+    renderOverview(dataById, syncInfo);
+    renderMobileCheckin(dataById, syncInfo);
     window.requestAnimationFrame(updateParallax);
 
     var stale = document.getElementById('stale-warn');
@@ -678,10 +712,8 @@
       stale.className = 'stale-warn';
       root.parentNode.insertBefore(stale, root);
     }
-    var staleMsg = '';
-    if (anyOk && newest > 0 && Date.now() - newest > STALE_HOURS * 3600 * 1000) {
-      var hrs = Math.floor((Date.now() - newest) / 3600000);
-      staleMsg = '提示：状态数据已 ' + hrs + ' 小时未更新，自动任务可能暂停或状态同步失败，请到仓库 Actions 页面查看。';
+    var staleMsg = buildStatusNotice(anyOk, newest, syncInfo);
+    if (staleMsg) {
       stale.textContent = staleMsg;
       stale.style.display = '';
     } else {
@@ -775,10 +807,11 @@
       '<div class="md-tip">' + mobileLockSvg() + '<span>重新登录会在云端更新凭据，无需电脑 · 不影响其他签到</span></div>';
   }
 
-  function renderMobileCheckin(dataById) {
+  function renderMobileCheckin(dataById, syncInfo) {
     var list = document.getElementById('m-checkin-list');
     if (!list) return;
     var total = PROJECTS.length, loaded = 0, done = 0, newest = 0, anyOk = false;
+    var syncFailed = !!(syncInfo && syncInfo.failedIds && syncInfo.failedIds.length);
     var html = '';
     PROJECTS.forEach(function (p) {
       var data = dataById[p.id] || null;
@@ -797,8 +830,8 @@
     setText('m-checkin-date', cstDateLabel() + ' · 更新于 ' + updatedText);
     var doneEl = document.getElementById('m-checkin-done');
     if (doneEl) {
-      doneEl.textContent = loaded ? (done + ' / ' + total + ' 已完成') : '读取失败';
-      doneEl.setAttribute('data-tone', !loaded ? 'red' : (done === total ? 'green' : (done > 0 ? 'amber' : 'blue')));
+      doneEl.textContent = !loaded ? '读取失败' : (syncFailed ? '同步重试中 · ' + done + ' / ' + total + ' 已完成' : (done + ' / ' + total + ' 已完成'));
+      doneEl.setAttribute('data-tone', !loaded ? 'red' : (syncFailed ? 'amber' : (done === total ? 'green' : (done > 0 ? 'amber' : 'blue'))));
     }
     if (mobileView === 'detail') renderMobileDetail();
   }
@@ -848,24 +881,70 @@
     catch (e) { window.scrollTo(0, 0); }
   }
 
-  function loadOne(project) {
-    var url = './status/' + project.id + '.json?t=' + Date.now();
-    return fetch(url, { cache: 'no-store' }).then(function (res) {
+  function fetchJsonWithTimeout(url, timeoutMs) {
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = 0;
+    if (controller) timer = window.setTimeout(function () { try { controller.abort(); } catch (e) {} }, timeoutMs);
+    var opts = { cache: 'no-store' };
+    if (controller) opts.signal = controller.signal;
+    return fetch(url, opts).then(function (res) {
       if (!res.ok) throw new Error('HTTP ' + res.status);
       return res.json();
     }).then(function (json) {
       return json && typeof json === 'object' ? json : null;
-    }).catch(function () { return null; });
+    }).finally(function () {
+      if (timer) window.clearTimeout(timer);
+    });
   }
 
+  function loadOne(project) {
+    var attempt = 0;
+    function once() {
+      attempt += 1;
+      var url = './status/' + project.id + '.json?t=' + Date.now();
+      return fetchJsonWithTimeout(url, STATUS_FETCH_TIMEOUT_MS).then(function (data) {
+        if (!data) throw new Error('empty status');
+        return data;
+      }).catch(function (error) {
+        if (attempt >= STATUS_FETCH_ATTEMPTS) throw error;
+        return new Promise(function (resolve) { window.setTimeout(resolve, STATUS_RETRY_DELAY_MS * attempt); }).then(once);
+      });
+    }
+    return once().catch(function () { return null; });
+  }
+
+  var refreshInFlight = false;
+
   function refresh() {
-    Promise.all(PROJECTS.map(loadOne)).then(function (list) {
+    if (refreshInFlight) return;
+    refreshInFlight = true;
+    Promise.all(PROJECTS.map(function (p) {
+      return loadOne(p).then(function (data) { return { id: p.id, data: data }; });
+    })).then(function (list) {
+      var prev = latestById || {};
       var map = {};
-      PROJECTS.forEach(function (p, i) { map[p.id] = list[i]; });
-      render(map);
+      var failedIds = [];
+      var fallbackIds = [];
+      list.forEach(function (item) {
+        if (item.data) {
+          map[item.id] = item.data;
+        } else {
+          failedIds.push(item.id);
+          if (prev[item.id]) {
+            map[item.id] = prev[item.id];
+            fallbackIds.push(item.id);
+          } else {
+            map[item.id] = null;
+          }
+        }
+      });
+      render(map, { failedIds: failedIds, fallbackIds: fallbackIds });
       syncSloganPeriod();
       var el = document.getElementById('fetched-at');
       if (el) el.textContent = fmtTime(new Date().toISOString(), true);
+      refreshInFlight = false;
+    }).catch(function () {
+      refreshInFlight = false;
     });
   }
 
@@ -1350,31 +1429,38 @@
     setWeatherText('mw-updated', '数据来源 Open-Meteo');
   }
 
-  function loadWeather() {
+  var weatherLoaded = false;
+
+  function loadWeather(showLoading) {
     var card = document.getElementById('weather-card');
     if (!card) return;
-    resetWeatherLoading();
+    if (showLoading || !weatherLoaded) resetWeatherLoading();
     var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(weatherCity.latitude) +
       '&longitude=' + encodeURIComponent(weatherCity.longitude) +
       '&timezone=Asia%2FShanghai&forecast_days=1' +
       '&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m' +
       '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max';
-    fetch(url, { cache: 'no-store' })
-      .then(function (res) {
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        return res.json();
-      })
-      .then(function (json) {
+    var attempt = 0;
+    function once() {
+      attempt += 1;
+      return fetchJsonWithTimeout(url, WEATHER_FETCH_TIMEOUT_MS).then(function (json) {
+        if (!json) throw new Error('empty weather');
+        weatherLoaded = true;
         setWeatherText('weather-city', weatherCity.name);
         setWeatherText('mw-city', weatherCity.name);
         renderWeather(json);
-      })
-      .catch(function () {
-        setWeatherText('weather-desc', '天气加载失败，稍后自动重试');
-        setWeatherText('mw-weather-text', '天气加载失败，稍后自动重试');
-        setWeatherText('mw-feels-line', '');
-        setWeatherText('mw-date', cstDateLabel() + ' · 加载失败');
+      }).catch(function (error) {
+        if (attempt >= WEATHER_FETCH_ATTEMPTS) throw error;
+        return new Promise(function (resolve) { window.setTimeout(resolve, 800); }).then(once);
       });
+    }
+    once().catch(function () {
+      if (weatherLoaded) return;
+      setWeatherText('weather-desc', '天气加载失败，稍后自动重试');
+      setWeatherText('mw-weather-text', '天气加载失败，稍后自动重试');
+      setWeatherText('mw-feels-line', '');
+      setWeatherText('mw-date', cstDateLabel() + ' · 加载失败');
+    });
   }
 
   function geocodeCity(name, fetchImpl) {
@@ -1414,7 +1500,7 @@
             setWeatherText('weather-city', weatherCity.name);
             setWeatherText('mw-city', weatherCity.name);
             setWeatherText('weather-desc', '正在获取今日天气…');
-            loadWeather();
+            loadWeather(true);
           })
           .catch(function () { window.alert('城市搜索失败，请检查网络后重试。'); })
           .finally(function () { setCityBtnsDisabled(false); });
@@ -1422,8 +1508,8 @@
     });
     setWeatherText('weather-city', weatherCity.name);
     setWeatherText('mw-city', weatherCity.name);
-    loadWeather();
-    setInterval(loadWeather, 10 * 60 * 1000);
+    loadWeather(true);
+    setInterval(function () { loadWeather(false); }, 10 * 60 * 1000);
   }
 
   initMotion();
