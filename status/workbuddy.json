@@ -4,7 +4,7 @@
   "name": "WorkBuddy 每日签到",
   "tagline": "WorkBuddy 每日签到领积分 · GitHub Actions 定时",
   "repo": "https://github.com/livewithoutlife/workbuddy-daily-checkin",
-  "updatedAt": "2026-12-29T22:11:33.591Z",
+  "updatedAt": "2026-12-29T22:24:03.500Z",
   "tz": "Asia/Shanghai",
   "today": {
     "date": "2026-12-30",
@@ -34,10 +34,10 @@
     }
   ],
   "lastRun": {
-    "at": "2026-12-29T22:11:29.052Z",
+    "at": "2026-12-29T22:24:02.317Z",
     "ok": true,
     "trigger": "actions:schedule",
-    "label": "签到成功"
+    "label": "今日已处理，跳过"
   },
   "streakOkDays": 4,
   "auth": {
