@@ -4,14 +4,14 @@
   "name": "豆包每日签到",
   "tagline": "豆包「天天领额度」· GitHub Actions 定时",
   "repo": "https://github.com/livewithoutlife/doubao-daily-checkin",
-  "updatedAt": "2026-12-31T10:53:49.141Z",
+  "updatedAt": "2026-12-31T11:09:50.490Z",
   "tz": "Asia/Shanghai",
   "today": {
     "date": "2026-12-31",
-    "state": "no_task",
-    "ok": true,
-    "headline": "该账号没有签到任务",
-    "message": "豆包账号下没有「天天领额度」每日签到活动（例如企业/飞书账号），无需处理。"
+    "state": "error",
+    "ok": false,
+    "headline": "签到领取失败（系统错误）",
+    "message": "豆包签到领取失败：接口返回系统错误（code 710010702），今日已停止重试，避免重复请求。明天 00:05 会自动重新签到。"
   },
   "metrics": [
     {
@@ -34,10 +34,10 @@
     }
   ],
   "lastRun": {
-    "at": "2026-12-31T10:53:46.410Z",
+    "at": "2026-12-31T11:09:49.276Z",
     "ok": true,
     "trigger": "actions:workflow_dispatch",
-    "label": "无签到任务"
+    "label": "今日已处理，跳过"
   },
   "streakOkDays": 12,
   "auth": {
