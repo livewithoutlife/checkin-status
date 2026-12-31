@@ -4,14 +4,14 @@
   "name": "WorkBuddy 每日签到",
   "tagline": "WorkBuddy 每日签到领积分 · GitHub Actions 定时",
   "repo": "https://github.com/livewithoutlife/workbuddy-daily-checkin",
-  "updatedAt": "2026-12-31T07:18:38.707Z",
+  "updatedAt": "2026-12-31T21:51:33.003Z",
   "tz": "Asia/Shanghai",
   "today": {
-    "date": "2026-12-31",
+    "date": "2027-01-01",
     "state": "success",
     "ok": true,
     "headline": "签到成功 +100 积分",
-    "message": "今日签到积分已到账，已连续签到 5 天，当前积分余额 2,500。"
+    "message": "今日签到积分已到账，已连续签到 1 天，当前积分余额 2,600。"
   },
   "metrics": [
     {
@@ -22,24 +22,24 @@
     },
     {
       "label": "连续签到",
-      "value": "5 天",
+      "value": "1 天",
       "sub": "每日签到",
       "tone": "green"
     },
     {
       "label": "当前积分余额",
-      "value": "2,500",
+      "value": "2,600",
       "sub": "剩余可用积分",
       "tone": "cool"
     }
   ],
   "lastRun": {
-    "at": "2026-12-31T07:18:36.980Z",
+    "at": "2026-12-31T21:51:27.878Z",
     "ok": true,
     "trigger": "actions:schedule",
-    "label": "今日已处理，跳过"
+    "label": "签到成功"
   },
-  "streakOkDays": 5,
+  "streakOkDays": 6,
   "auth": {
     "ok": true,
     "expiredAt": null
