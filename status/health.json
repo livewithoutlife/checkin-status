@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "updatedAt": "2027-01-01T11:11:07.893Z",
+  "date": "2027-01-01",
+  "overall": "ok",
+  "summary": "全部 6 项正常",
+  "counts": {
+    "ok": 6,
+    "warn": 0,
+    "error": 0
+  },
+  "checks": [
+    {
+      "id": "site",
+      "name": "看板访问",
+      "status": "ok",
+      "detail": "页面、脚本与样式均可正常访问"
+    },
+    {
+      "id": "trae",
+      "name": "TRAE 签到",
+      "status": "ok",
+      "detail": "今日签到成功 +50 积分 · 状态更新于 18:16 · 余额刷新于 18:16"
+    },
+    {
+      "id": "doubao",
+      "name": "豆包签到",
+      "status": "ok",
+      "detail": "签到成功 +200 额度 · 状态更新于 18:16"
+    },
+    {
+      "id": "workbuddy",
+      "name": "WorkBuddy 签到",
+      "status": "ok",
+      "detail": "签到成功 +100 积分 · 状态更新于 18:16 · 余额刷新于 18:16"
+    },
+    {
+      "id": "news",
+      "name": "每日新闻",
+      "status": "ok",
+      "detail": "世界 6 条 / 国内 6 条 · 更新于 18:34 · 抽查 2 条原文链接正常"
+    },
+    {
+      "id": "news-workflow",
+      "name": "新闻定时任务",
+      "status": "ok",
+      "detail": "最近一次运行成功（18:35 · 手动）"
+    }
+  ]
+}
