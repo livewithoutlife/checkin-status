@@ -645,8 +645,9 @@ button { font-family: inherit; }
   .md-note[data-tone="amber"] { color: #fde68a; }
   .md-rows { margin-top: 18px; border-top: 1px solid rgba(148, 163, 184, .15); }
   .md-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 2px; border-bottom: 1px solid rgba(148, 163, 184, .11); min-width: 0; }
-  .md-row span { flex: none; font-size: 12px; color: #8fa1b9; }
-  .md-row b { min-width: 0; font-size: 17px; font-weight: 750; letter-spacing: -.01em; line-height: 1.25; color: #f1f5f9; text-align: right; font-variant-numeric: tabular-nums; }
+  .md-row span { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #8fa1b9; }
+  .md-row span small { font-size: 10.5px; line-height: 1.45; color: #63758d; font-weight: 500; }
+  .md-row b { flex: none; max-width: 58%; min-width: 0; font-size: 17px; font-weight: 750; letter-spacing: -.01em; line-height: 1.25; color: #f1f5f9; text-align: right; font-variant-numeric: tabular-nums; }
   .md-row-run b { font-size: 14.5px; font-weight: 650; letter-spacing: 0; line-height: 1.35; }
   .md-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .md-chips .chip { height: 28px; padding: 0 11px; font-size: 11.5px; gap: 5px; }
@@ -772,4 +773,24 @@ button { font-family: inherit; }
   .reveal { opacity: 1 !important; transform: none !important; }
   .load-in { opacity: 1 !important; transform: none !important; }
   .bg-glow { transform: none !important; }
+}
+/* ---------- v3.6：详情副说明与桌面端详情弹窗 ---------- */
+.detail-modal { width: min(440px, 100%); }
+.detail-body { margin-top: 10px; }
+.detail-hero { display: flex; flex-direction: column; gap: 10px; }
+.detail-status { display: flex; align-items: center; }
+.detail-note { margin: 0; font-size: 12.5px; line-height: 1.55; color: #9fb0c8; }
+.detail-note[data-tone="red"] { color: #fecaca; }
+.detail-note[data-tone="amber"] { color: #fde68a; }
+.detail-rows { margin-top: 4px; border-top: 1px solid rgba(148, 163, 184, .15); }
+.detail-rows .md-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 2px; border-bottom: 1px solid rgba(148, 163, 184, .11); min-width: 0; }
+.detail-rows .md-row span { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #8fa1b9; }
+.detail-rows .md-row span small { font-size: 10.5px; line-height: 1.45; color: #63758d; font-weight: 500; }
+.detail-rows .md-row b { flex: none; max-width: 58%; min-width: 0; font-size: 16px; font-weight: 750; letter-spacing: -.01em; line-height: 1.25; color: #f1f5f9; text-align: right; font-variant-numeric: tabular-nums; }
+.detail-rows .md-row-run b { font-size: 13.5px; font-weight: 650; letter-spacing: 0; line-height: 1.35; }
+.detail-body .md-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.detail-body .md-chips .chip { height: 28px; padding: 0 11px; font-size: 11.5px; gap: 5px; }
+
+@media (max-width: 720px) {
+  .detail-modal { width: 100%; }
 }

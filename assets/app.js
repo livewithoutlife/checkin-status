@@ -1,4 +1,4 @@
-/* 每日自动签到 · 运行看板 v3.5 —— 纯静态前端：读取 status/*.json 并渲染（桌面 Bento + 手机方案 I 极简大排版 / 顶部分页 / 独立详情 / 标题随机标语 / 状态请求超时重试与失败保留上次数据） */
+/* 每日自动签到 · 运行看板 v3.6 —— 纯静态前端：读取 status/*.json 并渲染（桌面 Bento + 手机方案 I 极简大排版 / 顶部分页 / 独立详情 / 标题随机标语 / 状态请求超时重试与失败保留上次数据） */
 (function () {
   'use strict';
 
@@ -403,6 +403,7 @@
       '<div class="svc-foot">' +
         '<div class="run"><span>最近运行</span><b>' + lastRunHtml + '</b></div>' +
         '<div class="btns">' +
+          '<button type="button" class="btn link detail-btn" data-detail="' + esc(p.id) + '" title="查看累计签到与余额详情">详情</button>' +
           '<a class="btn link repo-link" href="' + esc(m.repo) + '" target="_blank" rel="noopener noreferrer" title="查看仓库 / 运行日志">日志 ' + svgExternal() + '</a>' +
           '<button type="button" class="' + btnCls + '" data-relogin="' + esc(p.id) + '">' + svgRefresh() + '重新登录</button>' +
         '</div>' +
@@ -703,6 +704,7 @@
     }
     renderOverview(dataById, syncInfo);
     renderMobileCheckin(dataById, syncInfo);
+    if (detailState.project) renderDetailModal();
     window.requestAnimationFrame(updateParallax);
 
     var stale = document.getElementById('stale-warn');
@@ -771,17 +773,28 @@
     '</button>';
   }
 
+  function detailRowsHtml(data, tiles) {
+    var rows = '';
+    if (data && Array.isArray(data.details) && data.details.length) {
+      data.details.forEach(function (it) {
+        if (!it || !it.label) return;
+        var val = it.value == null || it.value === '' ? '—' : String(it.value);
+        rows += '<div class="md-row"><span>' + esc(it.label) + (it.sub ? '<small>' + esc(it.sub) + '</small>' : '') + '</span><b>' + esc(val) + '</b></div>';
+      });
+      return rows;
+    }
+    (tiles || []).forEach(function (mt) {
+      var val = formatMetricValue(mt.value);
+      if (!val || val === '—' || !mt.label || mt.label === '—') return;
+      rows += '<div class="md-row"><span>' + esc(mt.label) + '</span><b>' + esc(val) + '</b></div>';
+    });
+    return rows;
+  }
+
   function mobileDetailHtml(p, data) {
     var m = buildCardModel(p, data);
     var unit = m.unit && m.mainValue !== '—' ? '<span>' + esc(m.unit) + '</span>' : '';
-    var rows = '';
-    if (m.data) {
-      m.tiles.forEach(function (mt) {
-        var val = formatMetricValue(mt.value);
-        if (!val || val === '—' || !mt.label || mt.label === '—') return;
-        rows += '<div class="md-row"><span>' + esc(mt.label) + '</span><b>' + esc(val) + '</b></div>';
-      });
-    }
+    var rows = detailRowsHtml(m.data, m.tiles);
     var runText = m.lastRun
       ? fmtShortTime(m.lastRun.at) + ' · ' + fmtTrigger(m.lastRun.trigger) + (m.lastRun.ok === false ? ' · ' + (m.lastRun.label || '失败') : '')
       : '暂无运行记录';
@@ -1280,10 +1293,82 @@
     document.body.classList.remove('modal-open');
   }
 
+  /* ------------------------- 桌面端：服务详情弹窗 ------------------------- */
+  var detailState = { project: null };
+
+  function ensureDetailModal() {
+    var modal = document.getElementById('detail-modal');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'detail-modal';
+    modal.className = 'modal-backdrop';
+    modal.hidden = true;
+    modal.innerHTML =
+      '<div class="modal detail-modal" role="dialog" aria-modal="true" aria-labelledby="detail-title">' +
+        '<div class="modal-head">' +
+          '<div><h3 id="detail-title">服务详情</h3><p class="modal-sub" id="detail-sub"></p></div>' +
+          '<button type="button" class="modal-close" data-dclose aria-label="关闭">✕</button>' +
+        '</div>' +
+        '<div class="detail-body" id="detail-body"></div>' +
+      '</div>';
+    document.body.appendChild(modal);
+    modal.addEventListener('click', function (ev) {
+      if (ev.target === modal || (ev.target.closest && ev.target.closest('[data-dclose]'))) closeDetail();
+    });
+    return modal;
+  }
+
+  function renderDetailModal() {
+    var root = document.getElementById('detail-body');
+    if (!root || !detailState.project) return;
+    var p = projectById(detailState.project);
+    if (!p) { closeDetail(); return; }
+    var data = latestById[p.id] || null;
+    var m = buildCardModel(p, data);
+    var title = document.getElementById('detail-title');
+    var sub = document.getElementById('detail-sub');
+    if (title) title.textContent = m.displayName + ' · 详情';
+    if (sub) sub.textContent = m.sub || '';
+    var rows = detailRowsHtml(m.data, m.tiles);
+    var runText = m.lastRun
+      ? fmtShortTime(m.lastRun.at) + ' · ' + fmtTrigger(m.lastRun.trigger) + (m.lastRun.ok === false ? ' · ' + (m.lastRun.label || '失败') : '')
+      : '暂无运行记录';
+    rows += '<div class="md-row md-row-run"><span>最近运行</span><b class="md-run-val">' + esc(runText) + '</b></div>';
+    var note = m.note || m.headline || '';
+    var chips = m.chips.length ? '<div class="md-chips">' + chipsHtml(m.chips) + '</div>' : '';
+    root.innerHTML =
+      '<div class="detail-hero">' +
+        '<div class="detail-status"><span class="pill tone-' + esc(m.tone) + '"><span class="pill-dot"></span>' + esc(m.pillText) + '</span></div>' +
+        (note ? '<p class="detail-note" data-tone="' + esc(m.tone) + '">' + esc(note) + '</p>' : '') +
+      '</div>' +
+      '<div class="md-rows detail-rows">' + rows + '</div>' +
+      chips;
+  }
+
+  function openDetail(id) {
+    if (!projectById(id)) return;
+    closeRelogin();
+    ensureDetailModal();
+    detailState.project = id;
+    renderDetailModal();
+    var modal = document.getElementById('detail-modal');
+    if (modal) modal.hidden = false;
+    document.body.classList.add('modal-open');
+  }
+
+  function closeDetail() {
+    detailState.project = null;
+    var modal = document.getElementById('detail-modal');
+    if (modal) modal.hidden = true;
+    if (!reloginState.project) document.body.classList.remove('modal-open');
+  }
+
   document.addEventListener('click', function (ev) {
     var closest = ev.target && ev.target.closest ? function (sel) { return ev.target.closest(sel); } : function () { return null; };
     var btn = closest('[data-relogin]');
     if (btn) { ev.preventDefault(); openRelogin(btn.getAttribute('data-relogin')); return; }
+    var dbtn = closest('[data-detail]');
+    if (dbtn) { ev.preventDefault(); openDetail(dbtn.getAttribute('data-detail')); return; }
     if (!isMobileViewport()) return;
     var tabBtn = closest('[data-mtab]');
     if (tabBtn) { setMobilePage(tabBtn.getAttribute('data-mtab')); return; }
@@ -1295,6 +1380,7 @@
   document.addEventListener('keydown', function (ev) {
     if (ev.key === 'Escape') {
       if (reloginState.project) closeRelogin();
+      if (detailState.project) closeDetail();
       return;
     }
     // 页签左右方向键切换（仅手机端）
