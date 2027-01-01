@@ -1,4 +1,4 @@
-/* 每日自动签到 · 运行看板 v3.7 —— 纯静态前端：读取 status/*.json 并渲染（桌面 Bento + 手机方案 I 极简大排版 / 顶部分页 / 独立详情 / 标题随机标语 / 状态请求超时重试与失败保留上次数据） */
+/* 每日自动签到 · 运行看板 v3.8 —— 纯静态前端：读取 status/*.json 并渲染（桌面 Bento + 手机方案 I 极简大排版 / 顶部分页 / 独立详情 / 标题随机标语 / 状态请求超时重试与失败保留上次数据） */
 (function () {
   'use strict';
 
@@ -1383,6 +1383,7 @@
       if (reloginState.project) closeRelogin();
       if (detailState.project) closeDetail();
       if (newsState.modalOpen) closeNews();
+      if (healthState.modalOpen) closeHealth();
       return;
     }
     // 页签左右方向键切换（仅手机端）
@@ -1775,6 +1776,152 @@
     if (btn) btn.addEventListener('click', function (ev) { ev.preventDefault(); openNews(); });
     loadNews(false);
     setInterval(function () { if (newsState.data) loadNews(false); }, 30 * 60 * 1000);
+  })();
+
+
+  /* ------------------------- 定时自检（status/health.json） ------------------------- */
+  var HEALTH_URL = './status/health.json';
+  var HEALTH_TIMEOUT_MS = 8000;
+  var HEALTH_FRESH_MS = 2 * 60 * 1000;
+  var HEALTH_TONES = { ok: 'ok', warn: 'warn', error: 'error' };
+  var HEALTH_TAGS = { ok: '正常', warn: '提醒', error: '异常' };
+  var HEALTH_TITLES = { ok: '定时自检正常', warn: '定时自检有提醒', error: '定时自检发现异常' };
+  var healthState = { data: null, loading: false, error: false, loadedAt: 0, modalOpen: false };
+
+  function healthTone(data) {
+    return data && HEALTH_TONES[data.overall] ? HEALTH_TONES[data.overall] : 'gray';
+  }
+
+  function healthTitle(data) {
+    return data && HEALTH_TITLES[data.overall] ? HEALTH_TITLES[data.overall] : '定时自检';
+  }
+
+  function renderHealth() {
+    var data = healthState.data;
+    var tone = healthTone(data);
+    var strip = document.getElementById('health-strip');
+    if (strip) strip.setAttribute('data-tone', tone);
+    setText('health-title', data ? healthTitle(data) : '定时自检');
+    var desc = '正在读取最近一次自检结果…';
+    if (data) desc = '最近检查 ' + fmtShortTime(data.updatedAt) + ' · ' + (data.summary || '已读取自检结果');
+    else if (!healthState.loading) desc = '暂时读不到自检结果（不影响签到显示）';
+    setText('health-desc', desc);
+    var more = strip ? strip.querySelector('.health-more') : null;
+    if (more) more.hidden = !data;
+    var m = document.getElementById('m-health-strip');
+    if (m) m.setAttribute('data-tone', tone);
+    var mText = '正在读取定时自检…';
+    if (data) mText = healthTitle(data) + ' · ' + fmtShortTime(data.updatedAt);
+    else if (!healthState.loading) mText = '定时自检结果暂不可用';
+    setText('m-health-text', mText);
+    if (healthState.modalOpen) renderHealthModal();
+  }
+
+  function loadHealth(force) {
+    if (healthState.loading) return;
+    if (!force && healthState.data && Date.now() - healthState.loadedAt < HEALTH_FRESH_MS) {
+      renderHealth();
+      return;
+    }
+    healthState.loading = true;
+    renderHealth();
+    fetchJsonWithTimeout(HEALTH_URL + '?t=' + Date.now(), HEALTH_TIMEOUT_MS)
+      .then(function (data) {
+        if (!data || !data.overall || !Array.isArray(data.checks)) throw new Error('bad health data');
+        healthState.data = data;
+        healthState.loadedAt = Date.now();
+        healthState.error = false;
+      })
+      .catch(function () {
+        healthState.error = true;
+      })
+      .finally(function () {
+        healthState.loading = false;
+        renderHealth();
+      });
+  }
+
+  function ensureHealthModal() {
+    var modal = document.getElementById('health-modal');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'health-modal';
+    modal.className = 'modal-backdrop';
+    modal.hidden = true;
+    modal.innerHTML =
+      '<div class="modal health-modal" role="dialog" aria-modal="true" aria-labelledby="health-modal-title">' +
+        '<div class="modal-head">' +
+          '<div><h3 id="health-modal-title">定时自检</h3><p class="modal-sub" id="health-modal-sub">正在读取…</p></div>' +
+          '<button type="button" class="modal-close" data-hclose aria-label="关闭">✕</button>' +
+        '</div>' +
+        '<div class="health-list" id="health-modal-list"></div>' +
+        '<p class="health-note">GitHub Actions 定时巡检看板访问、三个签到状态、余额刷新与每日新闻；只读取公开数据，不影响签到任务。</p>' +
+      '</div>';
+    document.body.appendChild(modal);
+    modal.addEventListener('click', function (ev) {
+      if (ev.target === modal || (ev.target.closest && ev.target.closest('[data-hclose]'))) closeHealth();
+    });
+    return modal;
+  }
+
+  function renderHealthModal() {
+    var sub = document.getElementById('health-modal-sub');
+    var list = document.getElementById('health-modal-list');
+    if (!list) return;
+    var data = healthState.data;
+    if (!data) {
+      if (sub) sub.textContent = healthState.loading ? '正在读取最近一次自检结果…' : '暂时读不到自检结果';
+      list.innerHTML = '<div class="news-empty">暂时读不到自检结果<br>请检查网络后重试<br><button type="button" class="news-retry" data-health-retry>重新加载</button></div>';
+      return;
+    }
+    if (sub) sub.textContent = '最近检查 ' + fmtShortTime(data.updatedAt) + '（北京时间） · ' + (data.summary || '');
+    var checks = Array.isArray(data.checks) ? data.checks : [];
+    var html = '';
+    for (var i = 0; i < checks.length; i += 1) {
+      var c = checks[i] || {};
+      var tone = HEALTH_TONES[c.status] || 'gray';
+      var tag = HEALTH_TAGS[c.status] || '—';
+      html += '<div class="health-row" data-tone="' + esc(tone) + '">' +
+        '<span class="health-dot" aria-hidden="true"></span>' +
+        '<div class="health-row-main"><b>' + esc(c.name || '检查项') + '</b><p>' + esc(c.detail || '') + '</p></div>' +
+        '<span class="health-tag">' + esc(tag) + '</span>' +
+      '</div>';
+    }
+    if (!html) html = '<div class="news-empty">本次自检没有返回检查项</div>';
+    list.innerHTML = html;
+  }
+
+  function openHealth() {
+    closeRelogin();
+    closeDetail();
+    if (newsState.modalOpen) closeNews();
+    ensureHealthModal();
+    healthState.modalOpen = true;
+    renderHealthModal();
+    var modal = document.getElementById('health-modal');
+    if (modal) modal.hidden = false;
+    document.body.classList.add('modal-open');
+    loadHealth(false);
+  }
+
+  function closeHealth() {
+    healthState.modalOpen = false;
+    var modal = document.getElementById('health-modal');
+    if (modal) modal.hidden = true;
+    if (!reloginState.project && !detailState.project && !newsState.modalOpen) document.body.classList.remove('modal-open');
+  }
+
+  document.addEventListener('click', function (ev) {
+    var closest = ev.target && ev.target.closest ? function (sel) { return ev.target.closest(sel); } : function () { return null; };
+    var openBtn = closest('[data-health-open]');
+    if (openBtn) { ev.preventDefault(); openHealth(); return; }
+    var retryBtn = closest('[data-health-retry]');
+    if (retryBtn) { ev.preventDefault(); loadHealth(true); return; }
+  });
+
+  (function initHealth() {
+    loadHealth(false);
+    setInterval(function () { loadHealth(false); }, 60 * 1000);
   })();
 
   initMotion();

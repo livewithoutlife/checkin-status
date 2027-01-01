@@ -6,9 +6,9 @@
   <title>每日自动签到 · 运行看板</title>
   <meta name="description" content="TRAE、豆包与 WorkBuddy 每日自动签到任务运行看板：今日签到结果、奖励额度、连续签到天数、天气与最近运行时间，每次运行后自动更新。" />
   <meta name="theme-color" content="#0b0f19" />
-  <meta name="version" content="v3.7" />
+  <meta name="version" content="v3.8" />
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
-  <link rel="stylesheet" href="./assets/style.css?v=3.7" />
+  <link rel="stylesheet" href="./assets/style.css?v=3.8" />
 </head>
 <body id="top">
   <div class="bg-glow bg-glow-a" aria-hidden="true"></div>
@@ -52,6 +52,17 @@
         <div class="hero-meta" id="hero-meta"><b>—</b><i></i><span>正在读取签到状态…</span></div>
       </div>
       <div class="hero-right" id="hero-right">正在读取签到状态…</div>
+    </section>
+
+    <section class="health-strip reveal" id="health-strip" data-tone="gray" style="--reveal-delay:30ms" aria-live="polite">
+      <div class="health-left">
+        <span class="health-dot" aria-hidden="true"></span>
+        <div class="health-copy">
+          <b id="health-title">定时自检</b>
+          <span id="health-desc">正在读取最近一次自检结果…</span>
+        </div>
+      </div>
+      <button type="button" class="health-more" data-health-open hidden>查看详情</button>
     </section>
 
     <section class="overview-grid" aria-label="今日总览">
@@ -144,6 +155,9 @@
             <span class="m-done" id="m-checkin-done">— / 3 已完成</span>
           </div>
           <p class="m-stale" id="m-stale" hidden role="status"></p>
+          <button type="button" class="m-health" id="m-health-strip" data-tone="gray" data-health-open>
+            <i aria-hidden="true"></i><span id="m-health-text">正在读取定时自检…</span><b>详情 ›</b>
+          </button>
           <div class="m-list" id="m-checkin-list" aria-live="polite">
             <div class="m-skel"><span class="sk m-sk-mark"></span><span class="sk m-sk-name"></span><span class="sk m-sk-amt"></span></div>
             <div class="m-skel"><span class="sk m-sk-mark"></span><span class="sk m-sk-name"></span><span class="sk m-sk-amt"></span></div>
@@ -231,6 +245,6 @@
   </main>
 
   <noscript><p class="noscript-note">需要启用 JavaScript 才能加载签到状态。</p></noscript>
-  <script src="./assets/app.js?v=3.7"></script>
+  <script src="./assets/app.js?v=3.8"></script>
 </body>
 </html>
