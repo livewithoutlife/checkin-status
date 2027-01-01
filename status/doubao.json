@@ -4,7 +4,7 @@
   "name": "豆包每日签到",
   "tagline": "豆包「天天领额度」· GitHub Actions 定时",
   "repo": "https://github.com/livewithoutlife/doubao-daily-checkin",
-  "updatedAt": "2027-01-01T22:07:06.903Z",
+  "updatedAt": "2027-01-01T22:25:34.256Z",
   "tz": "Asia/Shanghai",
   "today": {
     "date": "2027-01-02",
@@ -34,10 +34,10 @@
     }
   ],
   "lastRun": {
-    "at": "2027-01-01T22:06:41.739Z",
+    "at": "2027-01-01T22:25:32.451Z",
     "ok": true,
     "trigger": "actions:schedule",
-    "label": "签到成功"
+    "label": "今日已处理，跳过"
   },
   "streakOkDays": 14,
   "auth": {
