@@ -1602,7 +1602,7 @@
 
 
   /* ------------------------- 每日 5 分钟新闻（公开 RSS 汇总） ------------------------- */
-  var NEWS_URL = RAW_BASE + 'news/daily.json';
+  var NEWS_URL = './news/daily.json';
   var NEWS_TIMEOUT_MS = 8000;
   var NEWS_STALE_MS = 10 * 60 * 1000;
   var newsState = { data: null, loading: false, error: false, loadedAt: 0, tab: 'world', modalOpen: false };
