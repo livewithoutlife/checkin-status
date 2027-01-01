@@ -4,14 +4,14 @@
   "name": "TRAE 每日签到",
   "tagline": "Trae CN 每日签到 · GitHub Actions 定时",
   "repo": "https://github.com/livewithoutlife/trae-daily-checkin",
-  "updatedAt": "2027-01-01T07:29:12.871Z",
+  "updatedAt": "2027-01-01T10:16:41.291Z",
   "tz": "Asia/Shanghai",
   "today": {
     "date": "2027-01-01",
     "state": "success",
     "ok": true,
     "headline": "今日签到成功 +50 积分",
-    "message": "今日奖励已到账，另有额外奖励 +100。"
+    "message": "今日奖励已到账，另有额外奖励 +100，当前积分余额 921.9。"
   },
   "metrics": [
     {
@@ -44,5 +44,36 @@
     "ok": true,
     "expiredAt": null
   },
-  "accounts": 1
+  "accounts": 1,
+  "balance": {
+    "available": 921.9,
+    "totalQuota": 2150,
+    "consumed": 1228.1,
+    "totalEarned": 1950,
+    "signedDays": 13,
+    "updatedAt": "2027-01-01T10:16:39.308Z",
+    "source": "trae"
+  },
+  "details": [
+    {
+      "label": "累计签到获得",
+      "value": "1,950 积分",
+      "sub": "按签到记录累计 13 天"
+    },
+    {
+      "label": "现有余额",
+      "value": "921.9 积分",
+      "sub": "准实时 · 更新于 18:16 · 总额度 2,150 · 已用 1,228.1"
+    },
+    {
+      "label": "累计签到天数",
+      "value": "13 天",
+      "sub": "按签到记录统计"
+    },
+    {
+      "label": "连续正常",
+      "value": "13 天",
+      "sub": "任务每日运行正常"
+    }
+  ]
 }
