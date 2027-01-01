@@ -1,0 +1,45 @@
+name: Update daily news digest
+
+on:
+  schedule:
+    # 每天 07:00 北京时间（前一天 23:00 UTC）生成当天早报
+    - cron: '0 23 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-news
+  cancel-in-progress: false
+
+jobs:
+  update-news:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Fetch public RSS feeds
+        run: node scripts/fetch-news.mjs
+
+      - name: Commit news/daily.json
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add news/daily.json
+          if git diff --cached --quiet; then
+            echo "新闻内容没有变化，无需提交"
+            exit 0
+          fi
+          git commit -m "chore(news): update daily news digest [skip ci]"
+          git pull --rebase --autostash origin main
+          git push

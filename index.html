@@ -6,9 +6,9 @@
   <title>每日自动签到 · 运行看板</title>
   <meta name="description" content="TRAE、豆包与 WorkBuddy 每日自动签到任务运行看板：今日签到结果、奖励额度、连续签到天数、天气与最近运行时间，每次运行后自动更新。" />
   <meta name="theme-color" content="#0b0f19" />
-  <meta name="version" content="v3.6" />
+  <meta name="version" content="v3.7" />
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
-  <link rel="stylesheet" href="./assets/style.css?v=3.6" />
+  <link rel="stylesheet" href="./assets/style.css?v=3.7" />
 </head>
 <body id="top">
   <div class="bg-glow bg-glow-a" aria-hidden="true"></div>
@@ -27,6 +27,7 @@
       <a class="nav-link" href="#weather-card">天气</a>
       <a class="nav-link" href="#cards">签到</a>
       <a class="nav-link" href="#status">状态</a>
+      <button type="button" class="nav-link nav-btn" id="news-open" aria-haspopup="dialog" aria-controls="news-modal" title="每日 5 分钟新闻">5分钟新闻</button>
       <a class="nav-link" href="https://github.com/livewithoutlife/checkin-status" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
     </nav>
     <div class="sync-pill" title="GitHub Actions 定时任务自动运行中">
@@ -126,6 +127,7 @@
         <button type="button" class="m-tab active" role="tab" id="m-tab-checkin" aria-selected="true" aria-controls="m-page-checkin" data-mtab="checkin">签到</button>
         <button type="button" class="m-tab" role="tab" id="m-tab-weather" aria-selected="false" aria-controls="m-page-weather" data-mtab="weather">天气</button>
         <button type="button" class="m-tab" role="tab" id="m-tab-run" aria-selected="false" aria-controls="m-page-run" data-mtab="run">运行</button>
+        <button type="button" class="m-tab" role="tab" id="m-tab-news" aria-selected="false" aria-controls="m-page-news" data-mtab="news">新闻</button>
       </div>
       <div class="m-pages">
         <section class="m-page active" id="m-page-checkin" role="tabpanel" aria-labelledby="m-tab-checkin" data-mpage="checkin">
@@ -196,6 +198,21 @@
           </div>
           <div class="mr-source">数据来源 GitHub Actions 定时计划 · 每 60 秒刷新</div>
         </section>
+
+        <section class="m-page" id="m-page-news" role="tabpanel" aria-labelledby="m-tab-news" data-mpage="news">
+          <div class="m-head m-news-head">
+            <div class="m-head-main">
+              <h2 class="m-title m-news-title">每日 5 分钟新闻</h2>
+              <p class="m-date" id="m-news-date">正在读取今日新闻…</p>
+            </div>
+          </div>
+          <div class="news-tabs news-tabs-m" role="tablist" aria-label="新闻板块">
+            <button type="button" class="news-tab active" role="tab" data-news-tab="world" aria-selected="true">世界</button>
+            <button type="button" class="news-tab" role="tab" data-news-tab="domestic" aria-selected="false">国内</button>
+          </div>
+          <div class="news-body m-news-body" id="m-news-list" aria-live="polite"></div>
+          <div class="m-news-note">自动汇总自公开 RSS · 点击新闻卡片可跳转原文</div>
+        </section>
       </div>
     </section>
 
@@ -214,6 +231,6 @@
   </main>
 
   <noscript><p class="noscript-note">需要启用 JavaScript 才能加载签到状态。</p></noscript>
-  <script src="./assets/app.js?v=3.6"></script>
+  <script src="./assets/app.js?v=3.7"></script>
 </body>
 </html>

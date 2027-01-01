@@ -1,4 +1,4 @@
-/* 每日自动签到 · 运行看板 v3.6 —— 纯静态前端：读取 status/*.json 并渲染（桌面 Bento + 手机方案 I 极简大排版 / 顶部分页 / 独立详情 / 标题随机标语 / 状态请求超时重试与失败保留上次数据） */
+/* 每日自动签到 · 运行看板 v3.7 —— 纯静态前端：读取 status/*.json 并渲染（桌面 Bento + 手机方案 I 极简大排版 / 顶部分页 / 独立详情 / 标题随机标语 / 状态请求超时重试与失败保留上次数据） */
 (function () {
   'use strict';
 
@@ -487,7 +487,7 @@
   }
 
   var latestById = {};
-  var mobileView = 'checkin'; // checkin | detail | weather | run
+  var mobileView = 'checkin'; // checkin | detail | weather | run | news
   var detailProject = null;
   var heroNextTime = '—';
   var heroNextNames = '';
@@ -890,6 +890,7 @@
     mobileView = view;
     syncMobilePages();
     if (view === 'detail') renderMobileDetail();
+    if (view === 'news') { renderNews(); loadNews(false); }
     try { window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' }); }
     catch (e) { window.scrollTo(0, 0); }
   }
@@ -1381,13 +1382,14 @@
     if (ev.key === 'Escape') {
       if (reloginState.project) closeRelogin();
       if (detailState.project) closeDetail();
+      if (newsState.modalOpen) closeNews();
       return;
     }
     // 页签左右方向键切换（仅手机端）
     if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && isMobileViewport() && ev.target && ev.target.closest) {
       var tab = ev.target.closest('.m-tab');
       if (!tab) return;
-      var order = ['checkin', 'weather', 'run'];
+      var order = ['checkin', 'weather', 'run', 'news'];
       var active = mobileView === 'detail' ? 'checkin' : mobileView;
       var idx = order.indexOf(active);
       if (idx < 0) return;
@@ -1597,6 +1599,183 @@
     loadWeather(true);
     setInterval(function () { loadWeather(false); }, 10 * 60 * 1000);
   }
+
+
+  /* ------------------------- 每日 5 分钟新闻（公开 RSS 汇总） ------------------------- */
+  var NEWS_URL = RAW_BASE + 'news/daily.json';
+  var NEWS_TIMEOUT_MS = 8000;
+  var NEWS_STALE_MS = 10 * 60 * 1000;
+  var newsState = { data: null, loading: false, error: false, loadedAt: 0, tab: 'world', modalOpen: false };
+
+  function newsSafeUrl(u) {
+    return /^https?:\/\//i.test(String(u || '')) ? String(u) : '';
+  }
+
+  function newsMetaText(data) {
+    if (!data) return newsState.loading ? '正在读取今日新闻…' : '暂时无法读取今日新闻';
+    var ms = Date.parse(data.updatedAt || '');
+    var p = cstParts(isNaN(ms) ? Date.now() : ms);
+    var wd = ['日', '一', '二', '三', '四', '五', '六'][p.wd];
+    var mins = Number(data.readingMinutes) || 5;
+    var total = Number(data.totalItems) || ((data.sections || []).reduce(function (n, sec) { return n + ((sec && sec.items && sec.items.length) || 0); }, 0));
+    var updated = isNaN(ms) ? '' : ' · 更新于 ' + fmtClockShort(new Date(ms).toISOString());
+    return p.m + ' 月 ' + p.d + ' 日 · 周' + wd + ' · 约 ' + mins + ' 分钟 · ' + total + ' 条' + updated;
+  }
+
+  function newsSectionItems(id) {
+    var list = (newsState.data && newsState.data.sections) || [];
+    for (var i = 0; i < list.length; i += 1) {
+      if (list[i] && list[i].id === id && list[i].items) return list[i].items;
+    }
+    return [];
+  }
+
+  function newsSkeletonHtml() {
+    var out = '';
+    for (var i = 0; i < 4; i += 1) {
+      out += '<div class="news-skel"><i></i><i></i><i></i><i></i></div>';
+    }
+    return out;
+  }
+
+  function newsListHtml() {
+    if (!newsState.data) {
+      if (newsState.loading) return newsSkeletonHtml();
+      return '<div class="news-empty">暂时没能读取今日新闻<br>请检查网络后再试一次<br><button type="button" class="news-retry" data-news-retry>重新加载</button></div>';
+    }
+    var items = newsSectionItems(newsState.tab);
+    if (!items.length) {
+      return '<div class="news-empty">这个板块暂时没有新闻<br><button type="button" class="news-retry" data-news-retry>重新加载</button></div>';
+    }
+    var html = '';
+    for (var i = 0; i < items.length; i += 1) {
+      var it = items[i] || {};
+      var url = newsSafeUrl(it.url);
+      if (!url || !it.title) continue;
+      var summary = it.summary ? '<p class="news-summary">' + esc(it.summary) + '</p>' : '';
+      html += '<a class="news-item" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(it.title + '，来源 ' + (it.source || '公开新闻源') + '，点击在新窗口打开原文') + '">' +
+        '<span class="news-item-top"><span class="news-source">' + esc(it.source || '公开新闻源') + '</span><span class="news-time">' + esc(fmtShortTime(it.publishedAt)) + '</span></span>' +
+        '<strong class="news-title">' + esc(it.title) + '</strong>' + summary +
+        '<span class="news-link">查看原文 ' + svgExternal() + '</span>' +
+      '</a>';
+    }
+    if (!html) return '<div class="news-empty">这个板块暂时没有可展示的新闻<br><button type="button" class="news-retry" data-news-retry>重新加载</button></div>';
+    return html;
+  }
+
+  function renderNews() {
+    var html = newsListHtml();
+    var modalList = document.getElementById('news-modal-list');
+    var mobileList = document.getElementById('m-news-list');
+    if (modalList) modalList.innerHTML = html;
+    if (mobileList) mobileList.innerHTML = html;
+    var meta = newsMetaText(newsState.data);
+    setText('news-modal-meta', meta);
+    setText('m-news-date', meta);
+    var tabs = document.querySelectorAll('[data-news-tab]');
+    for (var i = 0; i < tabs.length; i += 1) {
+      var on = tabs[i].getAttribute('data-news-tab') === newsState.tab;
+      tabs[i].classList.toggle('active', on);
+      tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
+    }
+  }
+
+  function loadNews(force) {
+    if (newsState.loading) return;
+    if (!force && newsState.data && Date.now() - newsState.loadedAt < NEWS_STALE_MS) {
+      renderNews();
+      return;
+    }
+    newsState.loading = true;
+    newsState.error = false;
+    renderNews();
+    fetchJsonWithTimeout(NEWS_URL + '?t=' + Date.now(), NEWS_TIMEOUT_MS)
+      .then(function (data) {
+        if (!data || !data.sections || !data.sections.length) throw new Error('empty news data');
+        newsState.data = data;
+        newsState.loadedAt = Date.now();
+        newsState.error = false;
+      })
+      .catch(function () {
+        newsState.error = true;
+      })
+      .finally(function () {
+        newsState.loading = false;
+        renderNews();
+      });
+  }
+
+  function ensureNewsModal() {
+    var modal = document.getElementById('news-modal');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'news-modal';
+    modal.className = 'modal-backdrop';
+    modal.hidden = true;
+    modal.innerHTML =
+      '<div class="modal news-modal" role="dialog" aria-modal="true" aria-labelledby="news-title">' +
+        '<div class="modal-head">' +
+          '<div><h3 id="news-title">每日 5 分钟新闻</h3><p class="modal-sub" id="news-modal-meta">正在读取今日新闻…</p></div>' +
+          '<button type="button" class="modal-close" data-nclose aria-label="关闭">✕</button>' +
+        '</div>' +
+        '<div class="news-tabs" role="tablist" aria-label="新闻板块">' +
+          '<button type="button" class="news-tab" data-news-tab="world" role="tab" aria-selected="true">世界</button>' +
+          '<button type="button" class="news-tab" data-news-tab="domestic" role="tab" aria-selected="false">国内</button>' +
+        '</div>' +
+        '<div class="news-body" id="news-modal-list" aria-live="polite"></div>' +
+        '<p class="news-note">自动汇总自公开 RSS · 点击新闻卡片跳转原文 · 内容以来源网站为准</p>' +
+      '</div>';
+    document.body.appendChild(modal);
+    modal.addEventListener('click', function (ev) {
+      if (ev.target === modal || (ev.target.closest && ev.target.closest('[data-nclose]'))) closeNews();
+    });
+    return modal;
+  }
+
+  function openNews() {
+    if (!isMobileViewport()) {
+      closeRelogin();
+      closeDetail();
+      ensureNewsModal();
+      newsState.modalOpen = true;
+      var modal = document.getElementById('news-modal');
+      renderNews();
+      if (modal) modal.hidden = false;
+      document.body.classList.add('modal-open');
+      var btn = document.getElementById('news-open');
+      if (btn) { btn.classList.add('active'); btn.setAttribute('aria-expanded', 'true'); }
+    }
+    loadNews(false);
+  }
+
+  function closeNews() {
+    newsState.modalOpen = false;
+    var modal = document.getElementById('news-modal');
+    if (modal) modal.hidden = true;
+    var btn = document.getElementById('news-open');
+    if (btn) { btn.classList.remove('active'); btn.setAttribute('aria-expanded', 'false'); }
+    if (!reloginState.project && !detailState.project) document.body.classList.remove('modal-open');
+  }
+
+  document.addEventListener('click', function (ev) {
+    var closest = ev.target && ev.target.closest ? function (sel) { return ev.target.closest(sel); } : function () { return null; };
+    var tab = closest('[data-news-tab]');
+    if (tab) {
+      ev.preventDefault();
+      newsState.tab = tab.getAttribute('data-news-tab') === 'domestic' ? 'domestic' : 'world';
+      renderNews();
+      return;
+    }
+    var retry = closest('[data-news-retry]');
+    if (retry) { ev.preventDefault(); loadNews(true); return; }
+  });
+
+  (function initNews() {
+    var btn = document.getElementById('news-open');
+    if (btn) btn.addEventListener('click', function (ev) { ev.preventDefault(); openNews(); });
+    loadNews(false);
+    setInterval(function () { if (newsState.data) loadNews(false); }, 30 * 60 * 1000);
+  })();
 
   initMotion();
   initSlogans();
