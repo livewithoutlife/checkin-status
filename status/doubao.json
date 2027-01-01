@@ -4,7 +4,7 @@
   "name": "豆包每日签到",
   "tagline": "豆包「天天领额度」· GitHub Actions 定时",
   "repo": "https://github.com/livewithoutlife/doubao-daily-checkin",
-  "updatedAt": "2027-01-01T07:23:20.225Z",
+  "updatedAt": "2027-01-01T10:16:47.006Z",
   "tz": "Asia/Shanghai",
   "today": {
     "date": "2027-01-01",
@@ -34,9 +34,9 @@
     }
   ],
   "lastRun": {
-    "at": "2027-01-01T07:23:19.017Z",
+    "at": "2027-01-01T10:16:45.714Z",
     "ok": true,
-    "trigger": "actions:schedule",
+    "trigger": "actions:workflow_dispatch",
     "label": "今日已处理，跳过"
   },
   "streakOkDays": 13,
@@ -44,5 +44,31 @@
     "ok": true,
     "expiredAt": null
   },
-  "accounts": 1
+  "accounts": 1,
+  "balance": {
+    "available": null,
+    "totalQuota": null,
+    "consumed": null,
+    "totalEarned": 1300,
+    "updatedAt": null,
+    "source": "doubao",
+    "note": "活动页面累计额度，不是账户可用余额"
+  },
+  "details": [
+    {
+      "label": "累计签到获得",
+      "value": "1300 额度",
+      "sub": "活动页面累计额度（非账户余额）"
+    },
+    {
+      "label": "现有余额",
+      "value": "—",
+      "sub": "豆包接口暂未提供可用余额查询"
+    },
+    {
+      "label": "连续签到",
+      "value": "1 天",
+      "sub": "天天领额度"
+    }
+  ]
 }
