@@ -4,14 +4,14 @@
   "name": "WorkBuddy 每日签到",
   "tagline": "WorkBuddy 每日签到领积分 · GitHub Actions 定时",
   "repo": "https://github.com/livewithoutlife/workbuddy-daily-checkin",
-  "updatedAt": "2027-01-01T22:26:39.396Z",
+  "updatedAt": "2027-01-02T01:11:52.909Z",
   "tz": "Asia/Shanghai",
   "today": {
     "date": "2027-01-02",
     "state": "success",
     "ok": true,
     "headline": "签到成功 +100 积分",
-    "message": "今日签到积分已到账，已连续签到 6 天，当前积分余额 1,595.52。"
+    "message": "今日签到积分已到账，已连续签到 6 天，当前积分余额 1,555.03。"
   },
   "metrics": [
     {
@@ -28,7 +28,7 @@
     },
     {
       "label": "当前积分余额",
-      "value": "1,595.52",
+      "value": "1,555.03",
       "sub": "剩余可用积分",
       "tone": "cool"
     }
@@ -46,10 +46,10 @@
   },
   "accounts": 1,
   "balance": {
-    "available": 1595.52,
+    "available": 1555.03,
     "totalEarned": 600,
     "cumulativeDays": 6,
-    "updatedAt": "2027-01-01T22:12:43.460Z",
+    "updatedAt": "2027-01-02T01:11:52.908Z",
     "source": "workbuddy"
   },
   "details": [
@@ -60,8 +60,8 @@
     },
     {
       "label": "现有余额",
-      "value": "1,595.52 积分",
-      "sub": "准实时 · 更新于 06:12"
+      "value": "1,555.03 积分",
+      "sub": "准实时 · 更新于 09:11"
     },
     {
       "label": "连续签到",
