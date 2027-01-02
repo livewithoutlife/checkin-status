@@ -4,7 +4,7 @@
   "name": "TRAE 每日签到",
   "tagline": "Trae CN 每日签到 · GitHub Actions 定时",
   "repo": "https://github.com/livewithoutlife/trae-daily-checkin",
-  "updatedAt": "2027-01-02T06:57:00.629Z",
+  "updatedAt": "2027-01-02T07:14:58.797Z",
   "tz": "Asia/Shanghai",
   "today": {
     "date": "2027-01-02",
@@ -51,7 +51,7 @@
     "consumed": 1232.47,
     "totalEarned": 2100,
     "signedDays": 14,
-    "updatedAt": "2027-01-01T16:52:24.463Z",
+    "updatedAt": "2027-01-02T07:14:57.518Z",
     "source": "trae"
   },
   "details": [
@@ -63,7 +63,7 @@
     {
       "label": "现有余额",
       "value": "967.53 积分",
-      "sub": "准实时 · 更新于 00:52 · 总额度 2,200 · 已用 1,232.47"
+      "sub": "准实时 · 更新于 15:14 · 总额度 2,200 · 已用 1,232.47"
     },
     {
       "label": "累计签到天数",
